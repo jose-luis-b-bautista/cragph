@@ -1,0 +1,38 @@
+# CragPH local Supabase configuration.
+# Schema lives in supabase/migrations/ — never in the dashboard (SPEC §2.1).
+
+project_id = "cragph"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173"]
+jwt_expiry = 3600
+enable_signup = true
+
+# Google OAuth is configured on the hosted project (Supabase → Auth → Providers,
+# SPEC §8.2). Local email/password auth is enough for development and CI; the
+# app itself only calls signInWithOAuth({ provider: 'google' }).
