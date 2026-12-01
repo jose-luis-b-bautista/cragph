@@ -77,7 +77,7 @@ describe('StewardPage', () => {
 
     renderAt('/steward')
 
-    expect(await screen.findByText('Philippine climbing beta')).not.toBeNull()
+    expect(await screen.findByText('Crags in the Philippines')).not.toBeNull()
     expect(screen.queryByText('Steward console')).toBeNull()
   })
 

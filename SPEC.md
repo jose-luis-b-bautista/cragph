@@ -21,7 +21,7 @@ failure, not a preference:
 
 ## 1. Objective & Scope
 
-Build **CragPH**: a public directory of Philippine climbing beta — crags, sectors
+Build **CragPH**: a public directory of Crags in the Philippines — crags, sectors
 and routes — with community freshness verification and issue reporting,
 administered entirely from inside the app.
 

@@ -58,7 +58,7 @@ export default function CragListPage() {
     <div className="space-y-4">
       <header className="space-y-1">
         <h1 className="text-3xl font-black tracking-tight">
-          Philippine climbing beta
+          Crags in the Philippines
         </h1>
         <p className="text-sm text-zinc-600">
           Crags, sectors and routes — kept current by the people who climb them.
