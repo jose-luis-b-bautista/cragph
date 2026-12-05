@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { MockCragImage } from '../components/MockCragImage'
 import { StatusBadge } from '../components/StatusBadge'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import {
@@ -25,12 +26,13 @@ import {
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import {
-  useSteward,
+  useAdmin,
   type AuditRow,
   type CragInput,
   type CragRow,
   type CragStatus,
   type MoveDirection,
+  type PersonInput,
   type ProfileRow,
   type ReportType,
   type RouteInput,
@@ -39,10 +41,11 @@ import {
   type SectorInput,
   type SectorRow,
   type UserRole,
-} from '../hooks/useSteward'
+} from '../hooks/useAdmin'
 import type { ReportWithAuthor } from '../hooks/useCrag'
 import { formatDate, formatRelativeTime } from '../lib/date'
 import { isValidSlug, slugify } from '../lib/slug'
+import { normaliseUsername, profileSharePath } from '../lib/username'
 
 type TabKey = 'reports' | 'crags' | 'content' | 'people' | 'audit'
 
@@ -102,8 +105,8 @@ function reportTypeBadgeClass(type: ReportType): string {
   return 'border-sky-200 bg-sky-100 text-sky-800'
 }
 
-export default function StewardPage() {
-  const data = useSteward()
+export default function AdminPage() {
+  const data = useAdmin()
   const { session } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -120,7 +123,7 @@ export default function StewardPage() {
       const slug = nextCrag || cragSlug || data.crags[0]?.slug
       if (slug) search.set('crag', slug)
     }
-    navigate(`/steward?${search.toString()}`)
+    navigate(`/admin?${search.toString()}`)
   }
 
   const run = async (action: () => Promise<string | null>) => {
@@ -135,7 +138,7 @@ export default function StewardPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-3xl font-black tracking-tight">Steward console</h1>
+        <h1 className="text-3xl font-black tracking-tight">Admin console</h1>
         <p className="text-sm text-zinc-600">
           Every content and role change in CragPH is a button on this page. No
           SQL, no dashboard (SPEC §6.4).
@@ -144,7 +147,7 @@ export default function StewardPage() {
 
       <nav
         role="tablist"
-        aria-label="Steward console"
+        aria-label="Admin console"
         className="flex gap-1 overflow-x-auto border-b border-zinc-200 pb-1"
       >
         {TABS.map((item) => {
@@ -172,7 +175,7 @@ export default function StewardPage() {
       {data.error && <ErrorNotice message={data.error} />}
 
       {initialLoading ? (
-        <div className="space-y-3" aria-label="Loading steward console">
+        <div className="space-y-3" aria-label="Loading admin console">
           <Skeleton className="h-10 w-56" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
@@ -222,6 +225,7 @@ export default function StewardPage() {
           onSetRole={(userId, role) =>
             void run(() => data.setRole(userId, role))
           }
+          onUpdatePerson={data.updatePerson}
         />
       ) : (
         <AuditTab
@@ -476,13 +480,21 @@ function CragsTab({
                 return (
                   <tr key={crag.id} className="border-t border-zinc-200">
                     <td className="px-3 py-2">
-                      <span className="font-semibold text-zinc-900">
-                        {crag.name}
-                      </span>
-                      <span className="block text-xs text-zinc-500">
-                        /crags/{crag.slug}
-                        {crag.archived_at ? ' · archived' : ''}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <MockCragImage
+                          name={crag.name}
+                          className="h-10 w-14 shrink-0 rounded-md"
+                        />
+                        <div>
+                          <span className="font-semibold text-zinc-900">
+                            {crag.name}
+                          </span>
+                          <span className="block text-xs text-zinc-500">
+                            /crags/{crag.slug}
+                            {crag.archived_at ? ' · archived' : ''}
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-3 py-2">
                       <StatusBadge status={crag.status} />
@@ -492,6 +504,11 @@ function CragsTab({
                     </td>
                     <td className="px-3 py-2 text-zinc-700">
                       {sectorCount} sectors · {routeCount} routes
+                      {crag.grade_range && (
+                        <span className="block text-xs text-zinc-500">
+                          {crag.grade_range}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
@@ -565,6 +582,7 @@ function CragForm({
   const [guide, setGuide] = useState(crag?.guide_info ?? '')
   const [gpsParking, setGpsParking] = useState(crag?.gps_parking ?? '')
   const [gpsBase, setGpsBase] = useState(crag?.gps_base ?? '')
+  const [gradeRange, setGradeRange] = useState(crag?.grade_range ?? '')
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -598,6 +616,7 @@ function CragForm({
       guide_info: textOrNull(guide),
       gps_parking: textOrNull(gpsParking),
       gps_base: textOrNull(gpsBase),
+      grade_range: textOrNull(gradeRange),
     })
     setBusy(false)
     if (message) setFormError(message)
@@ -677,6 +696,17 @@ function CragForm({
               value={status}
               onChange={(event) => setStatus(event.target.value as CragStatus)}
               options={CRAG_STATUS_OPTIONS}
+            />
+          </Field>
+          <Field
+            label="Grade range"
+            htmlFor="crag-grade-range"
+            hint="Free-text range, e.g. “FR 4c – 8b”."
+          >
+            <TextInput
+              id="crag-grade-range"
+              value={gradeRange}
+              onChange={(event) => setGradeRange(event.target.value)}
             />
           </Field>
         </div>
@@ -884,6 +914,9 @@ function ContentTab({
                       {routeCount} routes
                     </span>
                   </div>
+                  {sector.notes && (
+                    <p className="text-xs text-zinc-600">{sector.notes}</p>
+                  )}
                   <div className="flex flex-wrap gap-1">
                     <Button
                       variant="ghost"
@@ -936,6 +969,12 @@ function ContentTab({
                     >
                       Open routes
                     </Button>
+                    <Link
+                      to={`/crags/${activeCrag.slug}/sectors/${sector.id}`}
+                      className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-sky-700 hover:bg-zinc-200"
+                    >
+                      View page
+                    </Link>
                   </div>
                 </Card>
               </li>
@@ -1056,8 +1095,11 @@ function ContentTab({
                       <strong className="text-zinc-900">{route.name}</strong>
                       <span className="block text-xs text-zinc-500">
                         {route.grade_yds ?? '—'} / {route.grade_french ?? '—'} ·{' '}
-                        {STYLE_OPTIONS.find((style) => style.value === route.style)
-                          ?.label ?? route.style}
+                        {route.style
+                          ? STYLE_OPTIONS.find(
+                              (option) => option.value === route.style,
+                            )?.label ?? route.style
+                          : 'Style unspecified'}
                         {route.height_m === null ? '' : ` · ${route.height_m} m`}
                         {route.draws_count === null
                           ? ''
@@ -1134,6 +1176,15 @@ function SectorForm({
   )
   const [aspect, setAspect] = useState(sector?.aspect ?? '')
   const [rain, setRain] = useState(sector?.rain_behavior ?? '')
+  const [approachNotes, setApproachNotes] = useState(
+    sector?.approach_notes ?? '',
+  )
+  const [notes, setNotes] = useState(sector?.notes ?? '')
+  const [maxHeight, setMaxHeight] = useState(
+    sector?.max_height_m === null || sector?.max_height_m === undefined
+      ? ''
+      : String(sector.max_height_m),
+  )
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -1148,8 +1199,11 @@ function SectorForm({
     const message = await onSubmit({
       name: name.trim(),
       approach_minutes: numberOrNull(approach),
+      approach_notes: textOrNull(approachNotes),
       aspect: textOrNull(aspect),
       rain_behavior: textOrNull(rain),
+      notes: textOrNull(notes),
+      max_height_m: numberOrNull(maxHeight),
     })
     setBusy(false)
     if (message) setFormError(message)
@@ -1200,7 +1254,35 @@ function SectorForm({
               onChange={(event) => setRain(event.target.value)}
             />
           </Field>
+          <Field label="Max height (m)" htmlFor="sector-max-height">
+            <TextInput
+              id="sector-max-height"
+              type="number"
+              min={0}
+              max={2000}
+              value={maxHeight}
+              onChange={(event) => setMaxHeight(event.target.value)}
+            />
+          </Field>
         </div>
+        <Field
+          label="Approach notes"
+          htmlFor="sector-approach-notes"
+          hint="Trailhead, river crossing, guide meeting point, etc."
+        >
+          <TextArea
+            id="sector-approach-notes"
+            value={approachNotes}
+            onChange={(event) => setApproachNotes(event.target.value)}
+          />
+        </Field>
+        <Field label="Sector notes" htmlFor="sector-notes">
+          <TextArea
+            id="sector-notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </Field>
         {formError && <ErrorNotice message={formError} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
@@ -1227,7 +1309,7 @@ function RouteForm({
   const [name, setName] = useState(route?.name ?? '')
   const [gradeYds, setGradeYds] = useState(route?.grade_yds ?? '')
   const [gradeFrench, setGradeFrench] = useState(route?.grade_french ?? '')
-  const [style, setStyle] = useState<RouteStyle>(route?.style ?? 'sport')
+  const [style, setStyle] = useState<RouteStyle | ''>(route?.style ?? '')
   const [height, setHeight] = useState(
     route?.height_m === null || route?.height_m === undefined ? '' : String(route.height_m),
   )
@@ -1255,7 +1337,7 @@ function RouteForm({
       name: name.trim(),
       grade_yds: textOrNull(gradeYds),
       grade_french: textOrNull(gradeFrench),
-      style,
+      style: style === '' ? null : style,
       height_m: numberOrNull(height),
       draws_count: numberOrNull(draws),
       anchor_type: textOrNull(anchor),
@@ -1282,12 +1364,21 @@ function RouteForm({
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
-          <Field label="Style" htmlFor="route-style">
+          <Field
+            label="Style (optional)"
+            htmlFor="route-style"
+            hint="Leave unspecified for the sport default."
+          >
             <Select
               id="route-style"
               value={style}
-              onChange={(event) => setStyle(event.target.value as RouteStyle)}
-              options={STYLE_OPTIONS}
+              onChange={(event) =>
+                setStyle(event.target.value as RouteStyle | '')
+              }
+              options={[
+                { value: '', label: 'Unspecified (sport default)' },
+                ...STYLE_OPTIONS,
+              ]}
             />
           </Field>
           <Field label="YDS grade" htmlFor="route-yds">
@@ -1375,15 +1466,22 @@ function PeopleTab({
   people,
   currentUserId,
   onSetRole,
+  onUpdatePerson,
 }: {
   people: ProfileRow[]
   currentUserId: string
   onSetRole: (userId: string, role: UserRole) => void
+  onUpdatePerson: (userId: string, input: PersonInput) => Promise<string | null>
 }) {
   const [search, setSearch] = useState('')
-  const needle = search.trim().toLowerCase()
-  const visible = people.filter((person) =>
-    person.display_name.toLowerCase().includes(needle),
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editing = people.find((person) => person.id === editingId) ?? null
+
+  const needle = search.trim().toLowerCase().replace(/^@/, '')
+  const visible = people.filter(
+    (person) =>
+      person.display_name.toLowerCase().includes(needle) ||
+      (person.username ?? '').includes(needle),
   )
 
   return (
@@ -1393,75 +1491,121 @@ function PeopleTab({
           id="people-search"
           type="search"
           value={search}
-          placeholder="Search by display name"
+          placeholder="Search by display name or @username"
           onChange={(event) => setSearch(event.target.value)}
         />
       </Field>
 
       <p className="text-xs text-zinc-500">
-        A steward cannot demote themselves — the database refuses it. Ask a
-        second steward.
+        An admin can edit any climber’s display name, username and visibility
+        here. Role still changes only through <code>set_role()</code>, and an
+        admin cannot demote themselves — the database refuses it. Ask a second
+        admin.
       </p>
+
+      {editing && (
+        <PersonForm
+          key={editing.id}
+          person={editing}
+          onSubmit={async (input) => {
+            const message = await onUpdatePerson(editing.id, input)
+            if (!message) setEditingId(null)
+            return message
+          }}
+          onCancel={() => setEditingId(null)}
+        />
+      )}
 
       {visible.length === 0 ? (
         <EmptyState title="No climbers match that search" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-100">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
                 <th scope="col" className="px-3 py-2">Climber</th>
+                <th scope="col" className="px-3 py-2">Public page</th>
                 <th scope="col" className="px-3 py-2">Role</th>
                 <th scope="col" className="px-3 py-2">Joined</th>
-                <th scope="col" className="px-3 py-2">Action</th>
+                <th scope="col" className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
               {visible.map((person) => {
                 const isSelf = person.id === currentUserId
-                const isSteward = person.role === 'steward'
+                const isAdmin = person.is_admin
                 return (
                   <tr key={person.id} className="border-t border-zinc-200">
                     <td className="px-3 py-2 font-medium text-zinc-900">
                       {person.display_name}
                       {isSelf ? ' (you)' : ''}
+                      <span className="block text-xs font-normal text-zinc-500">
+                        {person.username
+                          ? `@${person.username}`
+                          : 'No username yet'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      {person.username && person.visibility === 'public' ? (
+                        <Link
+                          to={profileSharePath(person.username)}
+                          className="font-semibold text-sky-700 hover:underline"
+                        >
+                          /u/{person.username}
+                        </Link>
+                      ) : (
+                        <span className="text-zinc-500">
+                          {person.visibility === 'public'
+                            ? 'public (no handle)'
+                            : 'private'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                          isSteward
+                          isAdmin
                             ? 'border-emerald-200 bg-emerald-100 text-emerald-800'
                             : 'border-zinc-200 bg-zinc-100 text-zinc-700'
                         }`}
                       >
-                        {isSteward ? 'Steward' : 'Climber'}
+                        {isAdmin ? 'Admin' : 'Climber'}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-zinc-600">
                       {formatDate(person.created_at)}
                     </td>
                     <td className="px-3 py-2">
-                      {isSteward ? (
-                        <ConfirmButton
-                          variant="secondary"
-                          disabled={isSelf}
-                          title={
-                            isSelf
-                              ? 'A steward cannot demote themselves; ask another steward'
-                              : undefined
-                          }
-                          onConfirm={() => onSetRole(person.id, 'climber')}
-                        >
-                          Demote
-                        </ConfirmButton>
-                      ) : (
+                      <div className="flex flex-wrap gap-1">
                         <Button
-                          variant="primary"
-                          onClick={() => onSetRole(person.id, 'steward')}
+                          variant="ghost"
+                          onClick={() => setEditingId(person.id)}
                         >
-                          Promote to steward
+                          <Pencil aria-hidden="true" className="size-4" />
+                          Edit
                         </Button>
-                      )}
+                        {isAdmin ? (
+                          <ConfirmButton
+                            variant="secondary"
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? 'An admin cannot demote themselves; ask another admin'
+                                : undefined
+                            }
+                            onConfirm={() => onSetRole(person.id, 'climber')}
+                          >
+                            Demote
+                          </ConfirmButton>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            onClick={() => onSetRole(person.id, 'admin')}
+                          >
+                            Promote to admin
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -1473,6 +1617,124 @@ function PeopleTab({
     </div>
   )
 }
+
+/**
+ * Admin edit of another climber's profile. Only the three granted columns are
+ * here: `role` is a set_role() button and `is_admin` is generated. Failures
+ * arrive as the database's own sentence — 23505 for a taken handle, and a
+ * "not an admin" message when RLS filtered the update to zero rows.
+ */
+function PersonForm({
+  person,
+  onSubmit,
+  onCancel,
+}: {
+  person: ProfileRow
+  onSubmit: (input: PersonInput) => Promise<string | null>
+  onCancel: () => void
+}) {
+  const [displayName, setDisplayName] = useState(person.display_name)
+  const [username, setUsername] = useState(person.username ?? '')
+  const [visibility, setVisibility] = useState<PersonInput['visibility']>(
+    person.visibility,
+  )
+  const [formError, setFormError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (displayName.trim().length === 0) {
+      setFormError('A climber needs a display name.')
+      return
+    }
+
+    let nextUsername: string | null = null
+    if (username.trim().length > 0) {
+      const result = normaliseUsername(username)
+      if ('error' in result) {
+        setFormError(result.error)
+        return
+      }
+      nextUsername = result.value
+    }
+
+    setBusy(true)
+    setFormError(null)
+    const message = await onSubmit({
+      display_name: displayName.trim(),
+      username: nextUsername,
+      visibility,
+    })
+    setBusy(false)
+    if (message) setFormError(message)
+  }
+
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-lg font-bold">Edit {person.display_name}</h2>
+      <form className="space-y-3" onSubmit={(event) => void handleSubmit(event)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Display name" htmlFor="person-display-name">
+            <TextInput
+              id="person-display-name"
+              required
+              maxLength={60}
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Username"
+            htmlFor="person-username"
+            hint="Leave empty to remove the handle. Saved lowercase."
+          >
+            <TextInput
+              id="person-username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={25}
+              value={username}
+              placeholder="ana_climber"
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </Field>
+        </div>
+
+        <Field
+          label="Profile visibility"
+          htmlFor="person-visibility"
+          hint="Public opens /u/<username> to anyone with the link."
+        >
+          <Select
+            id="person-visibility"
+            options={[
+              { value: 'private', label: 'Private — only the owner' },
+              { value: 'public', label: 'Public — anyone with the link' },
+            ]}
+            value={visibility}
+            onChange={(event) =>
+              setVisibility(event.target.value as PersonInput['visibility'])
+            }
+          />
+        </Field>
+
+        {formError && <ErrorNotice message={formError} />}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save climber'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
 
 function AuditTab({
   audit,
@@ -1493,16 +1755,16 @@ function AuditTab({
     if (row.target_table === 'sectors') {
       const sector = sectors.find((candidate) => candidate.id === row.target_id)
       const crag = crags.find((candidate) => candidate.id === sector?.crag_id)
-      return crag ? `/steward?tab=content&crag=${crag.slug}` : null
+      return crag ? `/admin?tab=content&crag=${crag.slug}` : null
     }
     if (row.target_table === 'routes') {
       const route = routes.find((candidate) => candidate.id === row.target_id)
       const sector = sectors.find((candidate) => candidate.id === route?.sector_id)
       const crag = crags.find((candidate) => candidate.id === sector?.crag_id)
-      return crag ? `/steward?tab=content&crag=${crag.slug}` : null
+      return crag ? `/admin?tab=content&crag=${crag.slug}` : null
     }
-    if (row.target_table === 'reports') return '/steward?tab=reports'
-    if (row.target_table === 'profiles') return '/steward?tab=people'
+    if (row.target_table === 'reports') return '/admin?tab=reports'
+    if (row.target_table === 'profiles') return '/admin?tab=people'
     return null
   }
 

@@ -2,48 +2,24 @@ import { useState } from 'react'
 import { ExternalLink, MapPin } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { AlertBanner, type AlertItem } from '../components/AlertBanner'
+import { MockCragImage } from '../components/MockCragImage'
 import { ReportModal } from '../components/ReportModal'
+import { SectorTable } from '../components/SectorTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { VerifiedBadge } from '../components/VerifiedBadge'
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorNotice,
-  Field,
-  Select,
-  Skeleton,
-} from '../components/ui'
+import { Button, Card, EmptyState, ErrorNotice, Skeleton } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useCrag } from '../hooks/useCrag'
-import {
-  displayGrade,
-  readGradeSystem,
-  writeGradeSystem,
-  type GradeSystem,
-} from '../lib/grades'
 import { googleMapsSearchUrl } from '../lib/maps'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
 import NotFoundPage from './NotFoundPage'
-
-type RouteStyle = Database['public']['Enums']['route_style']
-
-const STYLE_LABELS: Record<RouteStyle, string> = {
-  sport: 'Sport',
-  boulder: 'Boulder',
-  trad: 'Trad',
-  dws: 'DWS',
-  top_rope: 'Top rope',
-}
-
-const STYLE_FILTERS: RouteStyle[] = ['sport', 'boulder', 'trad', 'dws']
 
 function DetailSkeleton() {
   return (
     <div className="space-y-4" aria-label="Loading crag">
       <Skeleton className="h-9 w-2/3" />
       <Skeleton className="h-5 w-1/2" />
+      <Skeleton className="h-40 w-full sm:h-60" />
       <div className="grid gap-3 sm:grid-cols-2">
         <Skeleton className="h-28 w-full" />
         <Skeleton className="h-28 w-full" />
@@ -53,15 +29,6 @@ function DetailSkeleton() {
       <Skeleton className="h-48 w-full" />
     </div>
   )
-}
-
-function tabClass(active: boolean): string {
-  return [
-    'min-h-11 whitespace-nowrap rounded-lg border px-3 text-sm font-semibold',
-    active
-      ? 'border-zinc-900 bg-zinc-900 text-zinc-50'
-      : 'border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200',
-  ].join(' ')
 }
 
 export default function CragDetailPage() {
@@ -76,10 +43,6 @@ export default function CragDetailPage() {
   const [verifying, setVerifying] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
-  const [gradeSystem, setGradeSystem] = useState<GradeSystem>(() =>
-    readGradeSystem(),
-  )
-  const [styleFilter, setStyleFilter] = useState<'all' | RouteStyle>('all')
 
   if (loading) return <DetailSkeleton />
   if (error) {
@@ -92,9 +55,6 @@ export default function CragDetailPage() {
   }
   if (notFound || !crag) return <NotFoundPage />
 
-  const params = new URLSearchParams(location.search)
-  const selectedSector = params.get('sector') ?? 'all'
-  const sectorNames = new Map(sectors.map((sector) => [sector.id, sector.name]))
   const openReports = reports.filter((report) => !report.is_resolved)
 
   // Signed in reads `reports` (message + author); signed out reads the
@@ -112,25 +72,6 @@ export default function CragDetailPage() {
         type: alert.type,
         created_at: alert.created_at,
       }))
-
-  const visibleRoutes = routes.filter((route) => {
-    const inSector = selectedSector === 'all' || route.sector_id === selectedSector
-    const inStyle = styleFilter === 'all' || route.style === styleFilter
-    return inSector && inStyle
-  })
-
-  const selectSector = (sectorId: string) => {
-    const next = new URLSearchParams(location.search)
-    if (sectorId === 'all') next.delete('sector')
-    else next.set('sector', sectorId)
-    const search = next.toString()
-    navigate(`/crags/${crag.slug}${search ? `?${search}` : ''}`)
-  }
-
-  const chooseGradeSystem = (system: GradeSystem) => {
-    setGradeSystem(system)
-    writeGradeSystem(system)
-  }
 
   const handleVerify = async () => {
     if (!session) {
@@ -182,6 +123,13 @@ export default function CragDetailPage() {
               <MapPin aria-hidden="true" className="size-4" />
               {crag.region} · {crag.province}
             </p>
+            {(crag.grade_range || routes.length > 0) && (
+              <p className="text-sm text-zinc-600">
+                {crag.grade_range}
+                {crag.grade_range && routes.length > 0 ? ' · ' : ''}
+                {routes.length > 0 ? `${routes.length} routes` : ''}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <StatusBadge status={crag.status} />
               <VerifiedBadge lastVerifiedAt={crag.last_verified_at} />
@@ -203,13 +151,23 @@ export default function CragDetailPage() {
         </div>
       </div>
 
+      <figure className="space-y-1">
+        <MockCragImage
+          name={crag.name}
+          className="h-40 w-full rounded-xl border border-zinc-200 sm:h-60"
+        />
+        <figcaption className="text-xs text-zinc-500">
+          Photo preview (mock) — photo uploads are out of scope for v1.
+        </figcaption>
+      </figure>
+
       {crag.archived_at && (
         <p
           role="status"
           className="rounded-xl border border-zinc-300 bg-zinc-100 p-3 text-sm font-medium text-zinc-700"
         >
           This crag is archived. Its history stays here, but it is hidden from
-          the crag list and stewards are no longer updating it.
+          the crag list and admins are no longer updating it.
         </p>
       )}
 
@@ -295,158 +253,23 @@ export default function CragDetailPage() {
         </Card>
       </section>
 
-      <section className="space-y-3" aria-label="Routes">
-        <div
-          role="tablist"
-          aria-label="Sectors"
-          className="flex gap-1 overflow-x-auto pb-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedSector === 'all'}
-            className={tabClass(selectedSector === 'all')}
-            onClick={() => selectSector('all')}
-          >
-            All sectors
-          </button>
-          {sectors.map((sector) => (
-            <button
-              key={sector.id}
-              type="button"
-              role="tab"
-              aria-selected={selectedSector === sector.id}
-              className={tabClass(selectedSector === sector.id)}
-              onClick={() => selectSector(sector.id)}
-            >
-              {sector.name}
-            </button>
-          ))}
+      <section className="space-y-3" aria-label="Sectors">
+        <div className="space-y-2">
+          <h2 className="text-xl font-bold">
+            Sectors ({sectors.length})
+          </h2>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="Style" htmlFor="style-filter" className="w-44">
-            <Select
-              id="style-filter"
-              value={styleFilter}
-              onChange={(event) =>
-                setStyleFilter(event.target.value as 'all' | RouteStyle)
-              }
-              options={[
-                { value: 'all', label: 'All styles' },
-                ...STYLE_FILTERS.map((style) => ({
-                  value: style,
-                  label: STYLE_LABELS[style],
-                })),
-              ]}
-            />
-          </Field>
-
-          <div className="ml-auto flex items-center gap-2">
-            <span id="grade-label" className="text-sm font-medium text-zinc-700">
-              Grades
-            </span>
-            <div
-              role="group"
-              aria-labelledby="grade-label"
-              className="inline-flex rounded-lg border border-zinc-300 bg-zinc-100 p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={gradeSystem === 'yds'}
-                onClick={() => chooseGradeSystem('yds')}
-                className={`min-h-11 rounded-md px-3 text-sm font-semibold ${
-                  gradeSystem === 'yds'
-                    ? 'bg-zinc-900 text-zinc-50'
-                    : 'text-zinc-700'
-                }`}
-              >
-                YDS
-              </button>
-              <button
-                type="button"
-                aria-pressed={gradeSystem === 'french'}
-                onClick={() => chooseGradeSystem('french')}
-                className={`min-h-11 rounded-md px-3 text-sm font-semibold ${
-                  gradeSystem === 'french'
-                    ? 'bg-zinc-900 text-zinc-50'
-                    : 'text-zinc-700'
-                }`}
-              >
-                French
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {visibleRoutes.length === 0 ? (
-          <EmptyState
-            title={
-              routes.length === 0
-                ? selectedSector === 'all'
-                  ? 'No routes yet'
-                  : 'No routes in this sector yet'
-                : 'No routes match this filter'
-            }
-          >
-            {routes.length === 0
-              ? 'A steward can add the first route for this wall.'
-              : 'Try another style or sector.'}
+        {sectors.length === 0 ? (
+          <EmptyState title="No sectors yet">
+            An admin can add the first sector for this crag.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-100">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
-                <tr>
-                  <th scope="col" className="px-3 py-2">#</th>
-                  <th scope="col" className="px-3 py-2">Name</th>
-                  <th scope="col" className="px-3 py-2">Grade</th>
-                  <th scope="col" className="px-3 py-2">Style</th>
-                  <th scope="col" className="px-3 py-2">Height</th>
-                  <th scope="col" className="px-3 py-2">Draws</th>
-                  <th scope="col" className="px-3 py-2">Anchor / Bolts</th>
-                  <th scope="col" className="px-3 py-2">Beta / FA</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRoutes.map((route, index) => {
-                  const anchor =
-                    [route.anchor_type, route.bolt_material]
-                      .filter(Boolean)
-                      .join(' · ') || '—'
-                  const beta =
-                    [route.description, route.fa_info]
-                      .filter(Boolean)
-                      .join(' · ') || '—'
-                  return (
-                    <tr key={route.id} className="border-t border-zinc-200">
-                      <td className="px-3 py-2 text-zinc-500">{index + 1}</td>
-                      <td className="px-3 py-2">
-                        <span className="font-medium text-zinc-900">
-                          {route.name}
-                        </span>
-                        {selectedSector === 'all' && (
-                          <span className="block text-xs text-zinc-500">
-                            {sectorNames.get(route.sector_id)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 font-semibold">
-                        {displayGrade(route, gradeSystem)}
-                      </td>
-                      <td className="px-3 py-2">{STYLE_LABELS[route.style]}</td>
-                      <td className="px-3 py-2">
-                        {route.height_m === null ? '—' : `${route.height_m} m`}
-                      </td>
-                      <td className="px-3 py-2">{route.draws_count ?? '—'}</td>
-                      <td className="px-3 py-2">{anchor}</td>
-                      <td className="px-3 py-2">{beta}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <SectorTable
+            sectors={sectors}
+            routes={routes}
+            cragSlug={crag.slug}
+          />
         )}
       </section>
 

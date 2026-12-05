@@ -49,7 +49,7 @@ export function ReportModal({
     if (trimmed.length < 1 || trimmed.length > 500) {
       setFeedback({
         kind: 'error',
-        text: 'Write 1–500 characters so a steward knows what to check.',
+        text: 'Write 1–500 characters so an admin knows what to check.',
       })
       return
     }
@@ -69,7 +69,7 @@ export function ReportModal({
       if (error.code === '23505' || error.message.includes('duplicate key')) {
         setFeedback({
           kind: 'success',
-          text: 'Already reported — thanks. A steward has it on the list.',
+          text: 'Already reported — thanks. An admin has it on the list.',
         })
       } else {
         setFeedback({ kind: 'error', text: error.message })
@@ -80,7 +80,7 @@ export function ReportModal({
     setMessage('')
     setFeedback({
       kind: 'success',
-      text: 'Thanks — a steward will review this report.',
+      text: 'Thanks — an admin will review this report.',
     })
   }
 

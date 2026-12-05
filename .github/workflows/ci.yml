@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  # The fast gate: no database, no secrets. The Supabase client is mocked.
+  # The fast gate: no database, no secrets — lint, type-check and build only.
   verify:
     runs-on: ubuntu-latest
     steps:

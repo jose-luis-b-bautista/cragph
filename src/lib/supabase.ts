@@ -23,7 +23,7 @@ export const supabase = createClient<Database>(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      // Handles the OAuth callback URL configured in Supabase (§8.2).
+      // Handles the email-confirmation / redirect URL configured in Supabase.
       detectSessionInUrl: true,
     },
   },

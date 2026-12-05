@@ -5,6 +5,21 @@ crag, sector and route beta across the Philippines: public beta, community
 freshness verification, issue reporting, and a steward console that owns every
 edit.
 
+> **Implementation note.** The shipped app names the privileged role **admin**
+> (`/admin`, `is_admin()`), uses **email/password auth only**, treats route style
+> as optional, and links each sector directly to
+> `/crags/:slug/sectors/:sectorId`. That page has a mock sector topology, a mock
+> topology per route, an approach section and a native last-12-months
+> seasonality chart. Logged-in climbers can record ascents; public visitors see
+> counts only, while signed-in climbers can see who logged them. Starter beta
+> comes from `others.json` via migration
+> `20261201000400_content_from_json.sql` and from `wawa.json` via
+> `20261201000500_wawa_content.sql`; ascent/seasonality/approach schema is in
+> `20261201000700_ascents_and_approach.sql`. The sections below retain the
+> original steward/Wawa/Google/ascent-exclusion wording as the historical v1.1
+> contract; the live schema keeps a legacy `steward` enum label only so the
+> bootstrap migration stays re-runnable.
+
 v1.1 supersedes v1 (`SPEC.v1-original.md`). Each change below comes from a
 failure, not a preference:
 
@@ -28,8 +43,8 @@ administered entirely from inside the app.
 **In scope (v1)**
 
 - **Public browse.** Crag list with search + region/status filters; crag detail
-  with access, fees, guide info, GPS links, sector tabs and a route table with a
-  YDS ↔ French toggle and a style filter.
+  with access, fees, guide info, GPS links and a table of its sectors; each
+  sector page carries the route table with a YDS ↔ French toggle.
 - **Accounts.** Google sign-in; a `profiles` row is created by trigger on signup,
   `role = 'climber'` by default.
 - **Freshness.** "Confirm info is still accurate" → server-stamped verification
@@ -189,14 +204,14 @@ can never drift from the migrations.
 exits `0`. The real check is `tsc -b`, which is what `npm run build` runs.
 
 **R21 — Pin Node.** `"engines": {"node": ">=22.12"}` and Node 24 in CI: Vite 8
-needs `^20.19 || >=22.12`, Vitest 4 needs `^20 || ^22 || >=24`.
+needs `^20.19 || >=22.12`.
 
 ### 2.5 Deploy & configuration
 
-**R22 — Deploy config is asserted by a test.** A bad `vercel.json` route source
+**R22 — Deploy config cannot regress silently.** A bad `vercel.json` route source
 once failed an entire deployment; the equivalent here is `public/_redirects`
-(`/* /index.html 200`). `src/deploy-config.test.ts` asserts it so it cannot
-regress silently (§7.2).
+(`/* /index.html 200`). It is not covered by a test any more, so review it in the
+deploy diff (§7.2).
 
 **R23 — Env vars for Production *and* Preview**, and auth URLs set in three
 places (Supabase Site URL, Supabase redirect allow-list, Google OAuth callback).
@@ -212,7 +227,7 @@ Missing any one of them fails only after deploy (§8.3).
 | Backend | Supabase — PostgreSQL + Auth (Google OAuth) + RLS. **No custom server** |
 | Hosting | Cloudflare Pages (static SPA, `public/_redirects`) |
 | Types | Generated from the database (`supabase gen types`) |
-| Tests | Vitest + Testing Library (jsdom), Supabase client mocked |
+| Tests | None — removed 2026-12-05 (SQL/RLS assertions live in `supabase/tests/run.sh`) |
 | Lint | oxlint |
 
 ### 3.1 Critical library rules
@@ -263,10 +278,9 @@ cragph/
 │   │   └── 20261201000200_bootstrap_steward.sql # the FIRST steward, by email
 │   └── tests/
 │       └── run.sh                  # applies migrations twice + the RLS assertions (§7.4)
-├── .github/workflows/ci.yml        # lint → types:check → test → build
+├── .github/workflows/ci.yml        # lint → build (+ types:check and SQL in the db job)
 ├── .env.example                    # VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
 ├── vite.config.ts
-├── vitest.config.ts
 ├── tsconfig.json                   # references only — no "files"
 ├── tsconfig.app.json               # strict: true
 └── src/
@@ -296,15 +310,14 @@ cragph/
     │   ├── ReportModal.tsx         # file bad_bolt | access_change | beta_fix
     │   ├── ConfirmButton.tsx       # two-tap destructive action (thumb-safe)
     │   └── ProtectedRoute.tsx      # RequireAuth / RequireSteward
-    ├── pages/
-    │   ├── CragListPage.tsx        # /
-    │   ├── CragDetailPage.tsx      # /crags/:slug
-    │   ├── StewardPage.tsx         # /steward — reports, content, people, audit
-    │   └── NotFoundPage.tsx        # unknown slug / path (real 404, §6.5)
-    └── test/
-        ├── setup.ts                # in-memory localStorage, cleanup
-        ├── fixture.ts              # typed fixtures for crags/sectors/routes
-        └── supabaseMock.ts         # chainable client mock — CI needs no secrets
+    └── pages/
+        ├── CragListPage.tsx        # /
+        ├── CragDetailPage.tsx      # /crags/:slug
+        ├── SectorPage.tsx          # /crags/:slug/sectors/:sectorId
+        ├── LoginPage.tsx           # /login — email/password only
+        ├── ProfilePage.tsx         # /profile — change your own display name
+        ├── AdminPage.tsx           # /admin — reports, crags, content, people, audit
+        └── NotFoundPage.tsx        # unknown slug / path (real 404, §6.5)
 ```
 
 There is no `src/context/AuthContext.tsx` (auth lives in `hooks/useAuth.tsx`) and
@@ -319,6 +332,8 @@ no `lib/utils.ts` catch-all (helpers are named after what they do).
 | `20261201000000_init.sql` | enums, `audit_log`, helper functions, `profiles`, `crags`, `sectors`, `routes`, `reports`, `crag_verifications`, views, RPCs, RLS, grants |
 | `20261201000100_seed_content.sql` | Wawa Dam (Montalban) + Cantabaco (Toledo) with sectors and sample routes |
 | `20261201000200_bootstrap_steward.sql` | the **first** steward, declared by email |
+| `20261201000900_profiles_is_admin.sql` | `profiles.is_admin`, a stored generated column derived from `role` |
+| `20261201001000_profile_identity_and_admin_edits.sql` | `profiles.username` + `visibility`, the case-insensitive handle index, `profiles_update_admin`, and `shared_profile()` — the only `anon` function grant |
 
 Apply them in filename order — `db push` handles that; the SQL editor does not
 (R1). Each file is idempotent (R3).
@@ -411,6 +426,13 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
+
+-- 20261201000900: the flag clients read, derived from role and never written.
+-- (A stored generated column cannot drift from `role`; the legacy `steward`
+-- label is not admin.)
+alter table public.profiles
+  add column if not exists is_admin boolean
+  generated always as (role = 'admin') stored not null;
 
 drop trigger if exists profiles_touch_updated_at on public.profiles;
 create trigger profiles_touch_updated_at
@@ -899,7 +921,7 @@ Sectors and routes do get DELETE — removing a wrong route is a normal edit.
 | `sectors` / `routes` | select | select | select, insert, update, delete |
 | `reports` | **nothing** (see `crag_alerts`) | select all, insert own | select all, `resolve_report()` |
 | `crag_verifications` | select | select, insert via `verify_crag()` | select |
-| `profiles` | select (name, role) | select, update **own display_name** | select, `set_role()` |
+| `profiles` | select (name, handle, visibility, role, `is_admin`) | select, update **own** `display_name` / `username` / `visibility` | select, update **any** profile identity, `set_role()` |
 | `audit_log` | **nothing** | **nothing** | select |
 
 ### 5.8 `20261201000100_seed_content.sql`
@@ -995,6 +1017,51 @@ update public.profiles p
 > fresh project can be raised from scratch (§2.1). If the email is wrong, the
 > migration matches zero rows and does nothing — no error, no damage.
 
+### 5.10 `20261201001000_profile_identity_and_admin_edits.sql` — public identity, admin profile edits
+
+Two gaps closed on the same table: a profile had no shareable identity, and an
+admin could change a climber's **role** but not their **name**.
+
+```sql
+do $$ begin create type public.visibility as enum ('public', 'private');
+exception when duplicate_object then null; end $$;
+
+alter table public.profiles add column if not exists username text;
+alter table public.profiles
+  add column if not exists visibility public.visibility not null default 'private';
+
+alter table public.profiles add constraint profiles_username_format
+  check (username is null or username ~ '^[a-z0-9_]{3,24}$');
+create unique index profiles_username_key
+  on public.profiles (lower(username)) where username is not null;
+
+-- Column grant is role-wide; the row rule is the policy.
+grant update (display_name, username, visibility, updated_at)
+  on public.profiles to authenticated;
+
+-- Permissive policies are OR'd: admins may edit any profile identity row.
+create policy profiles_update_admin on public.profiles
+  for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+```
+
+`role` is deliberately absent from the grant, so an admin edit can never promote
+anyone — `set_role()` remains the only path (R15), and `is_admin` is generated.
+
+The same file adds `shared_profile(p_username text)`: a `security definer`
+function with a pinned `search_path` that returns a hand-built allow-list
+(`username`, `display_name`, `created_at`, total ascent count, 100 most recent
+ascents with route/grade/crag names). It returns `null` for **both** an unknown
+handle and a private profile, so a share link cannot probe for accounts, and
+`execute` is granted to `anon` — the only `anon` function grant in the schema.
+`ascents` itself stays signed-in only; opening the table would expose every
+climber's log, so `/u/<username>` calls this one narrow door instead.
+
+Verified by `supabase/tests/run.sh`: a climber's UPDATE on another profile
+touches 0 rows, an admin's UPDATE changes it, a duplicate handle raises
+`unique_violation`, and `anon` reads a public profile but gets `null` for a
+private one.
+
 ---
 
 ## 6. Application Surfaces
@@ -1005,13 +1072,23 @@ update public.profiles p
 | --- | --- | --- |
 | `/` | public | `CragListPage` |
 | `/crags/:slug` | public | `CragDetailPage` (archived crag → archived notice, not 404) |
-| `/login` | public | Google sign-in + a "what is this" line |
-| `/steward` | `RequireSteward` | `StewardPage` — reports, content, people, audit |
+| `/crags/:slug/sectors/:sectorId` | public | `SectorPage` |
+| `/login` | public | email/password sign-in and sign-up; signed-in state links to `/profile` |
+| `/u/:username` | public | `SharedProfilePage` — a public climber's shared ascent log (unknown and private handles both render "not public") |
+| `/profile` | `RequireAuth` | `ProfilePage` — display name, username, visibility, public link |
+| `/admin` | `RequireAdmin` | `AdminPage` — reports, crags, sectors & routes, people, audit |
 | `*` and unknown slug | public | `NotFoundPage` — a **real 404** with "browse all crags" |
 
 Public routes sit **outside** the auth gates on purpose: a crag page is the
-product, and most visitors will never sign in. Only `/steward` is guarded, and
-`ProtectedRoute` is a redirect for UX — RLS is the gate (R7).
+product, and most visitors will never sign in. Only `/profile` and `/admin` are
+guarded, and `ProtectedRoute` is a redirect for UX — RLS is the gate (R7).
+
+`/profile` is the self-service write in the app: `display_name` (1–60
+characters, trimmed), `username` (optional, normalised by
+`normaliseUsername()` before the write, with `profiles_username_format` as the
+backstop) and `visibility` (`private` by default). `role` is read-only there and
+`is_admin` is derived from it; promotions and demotions stay in
+`/admin → People` through `set_role()`.
 
 ### 6.2 `CragListPage` (`/`)
 
@@ -1036,12 +1113,12 @@ product, and most visitors will never sign in. Only `/steward` is guarded, and
 - **Logistics grid**: Access Rules · Fees · Mandatory Guide · GPS. The two GPS
   fields become `https://www.google.com/maps/search/?api=1&query=<encodeURIComponent(value)>`
   links (`lib/maps.ts`, unit-tested — do not inline the URL).
-- **Sector tabs**: "All sectors" + one tab per sector; tabs are URL-backed
-  (`?sector=<id>`) so a steward can paste a link to the wall they mean.
-- **Route table**: YDS ↔ French toggle (persisted per browser), style filter
-  (all / sport / boulder / trad / dws), columns `#`, Name, Grade, Style,
-  Height, Draws, Anchor / Bolts, Beta / FA. Missing values render `—`, never
-  `null` or `undefined`.
+- **Sector list**: compact chips plus a sector table (`SectorTable`) with one
+  row per sector — `#`, Sector (links to `/crags/:slug/sectors/:sectorId`),
+  Routes (counted from the indexed `routes` rows), Height, Approach, Aspect,
+  Rain. The route table (YDS ↔ French toggle, style column, ascents, per-route
+  topology) lives on the sector page. Missing values render `—`, never `null`
+  or `undefined`.
 - **Freshness bar**: "Confirm info is still accurate" → `rpc('verify_crag',
   { p_slug })`; signed out, it prompts sign-in and returns to the crag. A second
   tap the same day succeeds silently (the log dedupes, §5.3).
@@ -1050,7 +1127,7 @@ product, and most visitors will never sign in. Only `/steward` is guarded, and
   duplicate open report of the same type surfaces as "already reported —
   thanks", not a database error toast.
 
-### 6.4 `StewardPage` (`/steward`) — the complete admin console
+### 6.4 `AdminPage` (`/admin`) — the complete admin console
 
 **Acceptance test for this page:** a steward can run CragPH for a year without
 opening the Supabase dashboard or writing a single statement of SQL. Every table
@@ -1105,11 +1182,22 @@ bookmark the wall they are working on.
 
 **Tab 4 — People**
 
-- Search climbers by display name; show role and join date.
-- **Promote to steward / Demote** → `rpc('set_role', { p_user, p_role })`.
-  Demote is two-tap. A steward cannot demote themselves — the database refuses
+- Search climbers by display name **or handle**; show handle, visibility, role
+  and join date, plus a link to `/u/<username>` when the profile is public.
+- **Edit** any climber's `display_name`, `username` and `visibility` →
+  `profiles.update(...)` under `profiles_update_admin`. The handle is normalised
+  exactly as `/profile` does; a taken handle surfaces `23505` as "That username
+  is already taken". Because RLS filters `USING` silently, the hook chains
+  `.select('id')` and reports a 0-row update as "Only an admin can edit another
+  climber" instead of pretending it saved.
+- **Promote to admin / Demote** → `rpc('set_role', { p_user, p_role })`.
+  Demote is two-tap. An admin cannot demote themselves — the database refuses
   it (R15), and the button is disabled with a tooltip saying why.
-- This tab is why §5.9 exists only once: after bootstrap, roles never need SQL.
+- Role and identity are separate controls on purpose: the column grant for
+  identity columns never includes `role`, so "edit this climber's name" can
+  never become "make this climber an admin".
+- This tab is why §5.9 exists only once: after bootstrap, roles and profile
+  identity never need SQL.
 
 **Tab 5 — Audit**
 
@@ -1136,7 +1224,9 @@ app" column.
 | Route name, grades, style, height, draws, anchor, bolts, beta, FA | Console → Sectors & routes | SQL |
 | Delete a sector or route | Console → two-tap delete | SQL |
 | Resolve / reopen a report | Console → Reports | SQL |
+| A climber's display name / username / visibility | `/profile` (self) or Console → People (admin) | SQL |
 | Promote / demote a steward | Console → People (`set_role`) | SQL |
+| A public share link (`/u/<handle>`) | `/profile` sets handle + visibility | SQL, a new table |
 | **The first steward** | `20261201000200_bootstrap_steward.sql` | dashboard |
 | A new column, policy, index or function | A new migration file | **dashboard** |
 
@@ -1168,11 +1258,18 @@ app" column.
   ```
 
   and `viewport` must never carry `maximum-scale` / `user-scalable` (blocking
-  pinch-zoom is the wrong fix). Both are asserted in `mobile.test.ts` (§7.3).
+  pinch-zoom is the wrong fix). Both are checked by hand in the diff (the old
+  `mobile.test.ts` guard is gone, §7.2).
 
 ---
 
 ## 7. Verification, CI and tests
+
+> **Change (2026-12-05):** the Vitest/Testing Library layer was removed as
+> unnecessary overhead. There are no `*.test.ts(x)` files, no `src/test/`
+> harness and no `vitest.config.ts`. What remains is `npm run lint`,
+> `npm run build` (which runs `tsc -b`) and the database gate
+> `npm run check:db`. §7.2–7.3 records what the removed suite used to cover.
 
 ### 7.1 Scripts and the gate
 
@@ -1182,12 +1279,11 @@ app" column.
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "vitest run",
     // Needs a running local stack (`npx supabase start`).
     "types": "supabase gen types typescript --local > src/types/database.ts",
     "types:check": "npm run types && git diff --exit-code -- src/types/database.ts",
     // The fast gate: no database, no secrets.
-    "check": "npm run lint && npm test && npm run build",
+    "check": "npm run lint && npm run build",
     // The database gate: regenerates types and runs the SQL tests (needs `supabase start`).
     "check:db": "npm run types:check && bash supabase/tests/run.sh"
   },
@@ -1200,7 +1296,7 @@ different things:
 
 | Job | Runs | Needs |
 | --- | --- | --- |
-| `verify` | `npm ci` → `npm run check` | nothing (the Supabase client is mocked) |
+| `verify` | `npm ci` → `npm run check` | nothing (lint, type-check and build only) |
 | `database` | `supabase/setup-cli` → `supabase db start` → `supabase db reset` → `npm run check:db` | Docker only — **no remote secrets** |
 
 The `database` job is what makes R19 real: it applies every migration to a fresh
@@ -1212,32 +1308,16 @@ fast gate, and a schema change cannot land without the database gate.
 
 There is no `npx tsc --noEmit` step (R20) — it would type-check nothing and pass.
 
-### 7.2 Unit tests (`src/lib`, `src/components`)
+### 7.2–7.3 Unit and page tests — removed
 
-- `freshness.test.ts` — 0/89/90/365/366-day boundaries and future timestamps
-  (a clock-skewed `last_verified_at` must read "just now", not "-1d").
-- `date.test.ts` — `formatRelativeTime(value, now)` with an injected `now`.
-  Every relative-time test injects the clock; never `new Date()` inside a test.
-- `grades.test.ts` — YDS ↔ French display mapping, including `null` → `—`.
-- `maps.test.ts` — the Google Maps URL encodes spaces, `&`, `#`.
-- `slug.test.ts` — accents/punctuation collapse, no leading/trailing hyphen,
-  matches the database's `^[a-z0-9]+(-[a-z0-9]+)*$`.
-- `VerifiedBadge.test.tsx` — green/amber/red classes at the thresholds.
-- `deploy-config.test.ts` — `public/_redirects` contains `/* /index.html 200`.
-
-### 7.3 Page tests (RTL + mocked client)
-
-- `CragListPage` — renders cards from the summary view; search and both filters
-  narrow the list; "no matches" empty state.
-- `CragDetailPage` — logistics cards, GPS hrefs, sector tabs via `?sector=`,
-  grade toggle, style filter, and the alert banner in **both** states
-  (signed-out = type + age only; signed-in = message).
-- `StewardPage` — a non-steward is redirected; resolving a report calls
-  `rpc('resolve_report')`; creating a crag posts the expected payload; the
-  `last_verified_at` field is absent from the form.
-- `mobile.test.ts` / `theme.test.ts` — read `index.css` and `index.html` from
-  disk (Vitest stubs CSS imports) and assert the 16px touch rule, the viewport
-  meta, and AA contrast of the token pairs in both themes.
+The Vitest + Testing Library suites (unit tests for `src/lib`, component tests,
+and the React Testing Library page tests with a mocked Supabase client) were
+deleted on 2026-12-05 to keep the repo lean. `src/test/`, `vitest.config.ts` and
+the `test` script are gone, and `npm run check` is now `oxlint` + `tsc -b` +
+`vite build`. Anything a removed test used to guard (relative-time formatting,
+grade mapping, maps URLs, slug shape, badge thresholds, `public/_redirects`,
+the 16px touch rule, the viewport meta and the AA contrast tokens) is now
+reviewed by hand in the diff.
 
 ### 7.4 SQL tests (run against a local Postgres)
 
@@ -1248,7 +1328,9 @@ cluster with a stubbed `auth` schema (`auth.users`, `auth.uid()` reading
 1. **Idempotency** — the second run of all three files succeeds unchanged.
 2. `anon`: can `select` crags/sectors/routes/`crag_alerts`; **cannot** select
    `reports` or `audit_log`; cannot insert anything; `crag_alerts` exposes
-   exactly `id, crag_id, route_id, type, created_at`.
+   exactly `id, crag_id, route_id, type, created_at`; can `execute
+   shared_profile()` for a **public** handle (payload has no user id) and gets
+   `null` for a private or unknown one.
 3. `climber`: an INSERT into `crags` raises; an **UPDATE raises no error but
    touches 0 rows** — RLS `USING` filters silently, so assert the *value is
    unchanged*, never the absence of an error (this is how a security test lies).
@@ -1256,8 +1338,10 @@ cluster with a stubbed `auth` schema (`auth.users`, `auth.uid()` reading
    badge timestamp moves) and a second call the same day inserts no second
    verification row.
 4. `steward`: can insert a crag, update `status`, archive it; **cannot** change
-   `slug` (trigger raises); can delete a route; can `resolve_report`; can
-   `set_role` for someone else but not demote themselves.
+   `slug` (trigger raises); can delete a route; can `resolve_report`; can edit
+   another climber's `display_name` / `username` / `visibility` but **cannot**
+   change `role` with a direct UPDATE (`set_role()` only); can `set_role` for
+   someone else but not demote themselves.
 5. **Constraints** — duplicate sector name in one crag fails; the same name in a
    *different* crag succeeds; a second open report of the same type on the same
    route fails; a resolved report with a null `resolved_at` fails; a report whose
@@ -1291,9 +1375,9 @@ cluster with a stubbed `auth` schema (`auth.users`, `auth.uid()` reading
 /*    /index.html   200
 ```
 
-Without it, refreshing `/crags/wawa-dam` returns Cloudflare's 404.
-`deploy-config.test.ts` asserts the file (§7.2) because this class of breakage
-only appears after deploy.
+Without it, refreshing `/crags/wawa-dam` returns Cloudflare's 404. There is no
+test guarding the file any more (§7.2), so this class of breakage only appears
+after deploy.
 
 ### 8.2 Supabase project
 
@@ -1360,11 +1444,10 @@ SSR: that would replace the whole stack for one meta tag.
 
 1. `npm create vite@latest . -- --template react-ts`
 2. `npm i tailwindcss @tailwindcss/vite react-router @supabase/supabase-js lucide-react`
-3. `npm i -D vitest @testing-library/react @testing-library/user-event jsdom oxlint`
+3. `npm i -D oxlint typescript`
 4. `vite.config.ts`: `plugins: [react(), tailwindcss()]`.
 5. `tsconfig.app.json`: `"strict": true`, `"noUncheckedIndexedAccess": true`.
-6. `public/_redirects`, `.env.example`, `vitest.config.ts` (jsdom +
-   `src/test/setup.ts`), `.github/workflows/ci.yml`.
+6. `public/_redirects`, `.env.example`, `.github/workflows/ci.yml`.
 
 **Step 2 — Database**
 

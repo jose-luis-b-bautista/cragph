@@ -26,26 +26,36 @@ export type CragInput = {
   guide_info: string | null
   gps_parking: string | null
   gps_base: string | null
+  grade_range: string | null
 }
 
 export type SectorInput = {
   name: string
   approach_minutes: number | null
+  approach_notes: string | null
   aspect: string | null
   rain_behavior: string | null
+  notes: string | null
+  max_height_m: number | null
 }
 
 export type RouteInput = {
   name: string
   grade_yds: string | null
   grade_french: string | null
-  style: RouteStyle
+  style: RouteStyle | null
   height_m: number | null
   draws_count: number | null
   anchor_type: string | null
   bolt_material: string | null
   description: string | null
   fa_info: string | null
+}
+
+export type PersonInput = {
+  display_name: string
+  username: string | null
+  visibility: Database['public']['Enums']['visibility']
 }
 
 export type MoveDirection = 'up' | 'down'
@@ -60,9 +70,9 @@ function byOrder<T extends { order_index: number; name: string }>(
 /**
  * One load for the whole console, one mutation per §6.5 row. Every mutation
  * returns the database's own error message (or null) and reloads on success, so
- * a steward sees `sectors_crag_name_key` rather than "save failed" (SPEC §6.6).
+ * an admin sees `sectors_crag_name_key` rather than "save failed" (SPEC §6.6).
  */
-export function useSteward() {
+export function useAdmin() {
   const [crags, setCrags] = useState<CragRow[]>([])
   const [sectors, setSectors] = useState<SectorRow[]>([])
   const [routes, setRoutes] = useState<RouteRow[]>([])
@@ -347,6 +357,38 @@ export function useSteward() {
     [finish],
   )
 
+  /**
+   * Writes the three profile columns an admin may edit on anyone: display_name,
+   * username, visibility. `role` is deliberately not here — set_role() owns it.
+   *
+   * RLS `USING` filters silently, so a non-admin's UPDATE matches 0 rows and
+   * PostgREST reports success. `.select('id')` makes the affected rows visible,
+   * which turns that silent no-op into a sentence the console can show.
+   */
+  const updatePerson = useCallback(
+    async (userId: string, input: PersonInput): Promise<string | null> => {
+      const { data, error: mutationError } = await supabase
+        .from('profiles')
+        .update(input)
+        .eq('id', userId)
+        .select('id')
+
+      if (mutationError) {
+        if (mutationError.code === '23505') {
+          return 'That username is already taken — try another one.'
+        }
+        return mutationError.message
+      }
+      if (!data || data.length === 0) {
+        return 'Only an admin can edit another climber. Your profile row is not an admin.'
+      }
+
+      await load()
+      return null
+    },
+    [load],
+  )
+
   return {
     crags,
     sectors,
@@ -371,5 +413,6 @@ export function useSteward() {
     moveRoute,
     resolveReport,
     setRole,
+    updatePerson,
   }
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Layers, MapPin, Route as RouteIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { MockCragImage } from '../components/MockCragImage'
 import { StatusBadge, statusLabel } from '../components/StatusBadge'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import {
@@ -119,7 +120,7 @@ export default function CragListPage() {
         </div>
       ) : crags.length === 0 ? (
         <EmptyState title="No crags yet">
-          A steward can add the first crag from the steward console.
+          An admin can add the first crag from the admin console.
         </EmptyState>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -135,33 +136,40 @@ export default function CragListPage() {
             <li key={crag.id}>
               <Link
                 to={`/crags/${crag.slug}`}
-                className="block rounded-xl border border-zinc-200 bg-zinc-100 p-4 shadow-sm transition-colors hover:border-emerald-300 hover:bg-zinc-50"
+                className="flex gap-3 rounded-xl border border-zinc-200 bg-zinc-100 p-3 shadow-sm transition-colors hover:border-emerald-300 hover:bg-zinc-50 sm:p-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-bold text-zinc-900">
-                      {crag.name}
-                    </h2>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-zinc-600">
-                      <MapPin aria-hidden="true" className="size-4" />
-                      {crag.region} · {crag.province}
-                    </p>
+                <MockCragImage
+                  name={crag.name}
+                  className="h-24 w-20 shrink-0 rounded-lg sm:h-28 sm:w-36"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg font-bold text-zinc-900">
+                        {crag.name}
+                      </h2>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-zinc-600">
+                        <MapPin aria-hidden="true" className="size-4" />
+                        {crag.region} · {crag.province}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <StatusBadge status={crag.status} />
+                      <VerifiedBadge lastVerifiedAt={crag.last_verified_at} />
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <StatusBadge status={crag.status} />
-                    <VerifiedBadge lastVerifiedAt={crag.last_verified_at} />
-                  </div>
+                  <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-zinc-600">
+                    <span className="inline-flex items-center gap-1">
+                      <Layers aria-hidden="true" className="size-4" />
+                      {crag.sector_count ?? 0} sectors
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <RouteIcon aria-hidden="true" className="size-4" />
+                      {crag.route_count ?? 0} routes
+                    </span>
+                    {crag.grade_range && <span>{crag.grade_range}</span>}
+                  </p>
                 </div>
-                <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-600">
-                  <span className="inline-flex items-center gap-1">
-                    <Layers aria-hidden="true" className="size-4" />
-                    {crag.sector_count ?? 0} sectors
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <RouteIcon aria-hidden="true" className="size-4" />
-                    {crag.route_count ?? 0} routes
-                  </span>
-                </p>
               </Link>
             </li>
           ))}

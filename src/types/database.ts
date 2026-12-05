@@ -5,7 +5,33 @@ export type Database = {
   
   "public": {
           Tables: {
-            "audit_log": {
+            "ascents": {
+                  Row: {
+                    "climbed_on": string,"created_at": string,"id": string,"route_id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "climbed_on"?: string,"created_at"?: string,"id"?: string,"route_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "climbed_on"?: string,"created_at"?: string,"id"?: string,"route_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ascents_route_id_fkey"
+      columns: ["route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ascents_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor": string | null,"at": string,"detail": Json | null,"id": number,"target_id": string | null,"target_table": string
                   }
@@ -53,14 +79,14 @@ isOneToOne: false
                   ]
                 },"crags": {
                   Row: {
-                    "access_notes": string | null,"archived_at": string | null,"created_at": string,"created_by": string | null,"fees_info": string | null,"gps_base": string | null,"gps_parking": string | null,"guide_info": string | null,"id": string,"last_verified_at": string,"name": string,"province": string,"region": string,"slug": string,"status": Database["public"]['Enums']["crag_status"],"updated_at": string,"updated_by": string | null,"verified_by": string | null
+                    "access_notes": string | null,"archived_at": string | null,"created_at": string,"created_by": string | null,"fees_info": string | null,"gps_base": string | null,"gps_parking": string | null,"grade_range": string | null,"guide_info": string | null,"id": string,"last_verified_at": string,"name": string,"province": string,"region": string,"slug": string,"status": Database["public"]['Enums']["crag_status"],"updated_at": string,"updated_by": string | null,"verified_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_notes"?: string | null,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"fees_info"?: string | null,"gps_base"?: string | null,"gps_parking"?: string | null,"guide_info"?: string | null,"id"?: string,"last_verified_at"?: string,"name": string,"province": string,"region": string,"slug": string,"status"?: Database["public"]['Enums']["crag_status"],"updated_at"?: string,"updated_by"?: string | null,"verified_by"?: string | null
+                    "access_notes"?: string | null,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"fees_info"?: string | null,"gps_base"?: string | null,"gps_parking"?: string | null,"grade_range"?: string | null,"guide_info"?: string | null,"id"?: string,"last_verified_at"?: string,"name": string,"province": string,"region": string,"slug": string,"status"?: Database["public"]['Enums']["crag_status"],"updated_at"?: string,"updated_by"?: string | null,"verified_by"?: string | null
                   }
                   Update: {
-                    "access_notes"?: string | null,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"fees_info"?: string | null,"gps_base"?: string | null,"gps_parking"?: string | null,"guide_info"?: string | null,"id"?: string,"last_verified_at"?: string,"name"?: string,"province"?: string,"region"?: string,"slug"?: string,"status"?: Database["public"]['Enums']["crag_status"],"updated_at"?: string,"updated_by"?: string | null,"verified_by"?: string | null
+                    "access_notes"?: string | null,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"fees_info"?: string | null,"gps_base"?: string | null,"gps_parking"?: string | null,"grade_range"?: string | null,"guide_info"?: string | null,"id"?: string,"last_verified_at"?: string,"name"?: string,"province"?: string,"region"?: string,"slug"?: string,"status"?: Database["public"]['Enums']["crag_status"],"updated_at"?: string,"updated_by"?: string | null,"verified_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -85,14 +111,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"display_name": string,"id": string,"role": Database["public"]['Enums']["user_role"],"updated_at": string
+                    "created_at": string,"display_name": string,"id": string,"is_admin": boolean,"role": Database["public"]['Enums']["user_role"],"updated_at": string,"username": string | null,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name"?: string,"id": string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "created_at"?: string,"display_name"?: string,"id": string,"is_admin"?: never,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username"?: string | null,"visibility"?: Database["public"]['Enums']["visibility"]
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string,"id"?: string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "created_at"?: string,"display_name"?: string,"id"?: string,"is_admin"?: never,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username"?: string | null,"visibility"?: Database["public"]['Enums']["visibility"]
                   }
                   Relationships: [
                     
@@ -143,14 +169,14 @@ isOneToOne: false
                   ]
                 },"routes": {
                   Row: {
-                    "anchor_type": string | null,"bolt_material": string | null,"created_at": string,"created_by": string | null,"description": string | null,"draws_count": number | null,"fa_info": string | null,"grade_french": string | null,"grade_yds": string | null,"height_m": number | null,"id": string,"name": string,"order_index": number,"sector_id": string,"style": Database["public"]['Enums']["route_style"],"updated_at": string,"updated_by": string | null
+                    "anchor_type": string | null,"bolt_material": string | null,"created_at": string,"created_by": string | null,"description": string | null,"draws_count": number | null,"fa_info": string | null,"grade_french": string | null,"grade_yds": string | null,"height_m": number | null,"id": string,"name": string,"order_index": number,"sector_id": string,"style": Database["public"]['Enums']["route_style"] | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "anchor_type"?: string | null,"bolt_material"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"draws_count"?: number | null,"fa_info"?: string | null,"grade_french"?: string | null,"grade_yds"?: string | null,"height_m"?: number | null,"id"?: string,"name": string,"order_index"?: number,"sector_id": string,"style"?: Database["public"]['Enums']["route_style"],"updated_at"?: string,"updated_by"?: string | null
+                    "anchor_type"?: string | null,"bolt_material"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"draws_count"?: number | null,"fa_info"?: string | null,"grade_french"?: string | null,"grade_yds"?: string | null,"height_m"?: number | null,"id"?: string,"name": string,"order_index"?: number,"sector_id": string,"style"?: Database["public"]['Enums']["route_style"] | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "anchor_type"?: string | null,"bolt_material"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"draws_count"?: number | null,"fa_info"?: string | null,"grade_french"?: string | null,"grade_yds"?: string | null,"height_m"?: number | null,"id"?: string,"name"?: string,"order_index"?: number,"sector_id"?: string,"style"?: Database["public"]['Enums']["route_style"],"updated_at"?: string,"updated_by"?: string | null
+                    "anchor_type"?: string | null,"bolt_material"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"draws_count"?: number | null,"fa_info"?: string | null,"grade_french"?: string | null,"grade_yds"?: string | null,"height_m"?: number | null,"id"?: string,"name"?: string,"order_index"?: number,"sector_id"?: string,"style"?: Database["public"]['Enums']["route_style"] | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -175,14 +201,14 @@ isOneToOne: false
                   ]
                 },"sectors": {
                   Row: {
-                    "approach_minutes": number | null,"aspect": string | null,"crag_id": string,"created_at": string,"created_by": string | null,"id": string,"name": string,"order_index": number,"rain_behavior": string | null,"updated_at": string,"updated_by": string | null
+                    "approach_minutes": number | null,"approach_notes": string | null,"aspect": string | null,"crag_id": string,"created_at": string,"created_by": string | null,"id": string,"max_height_m": number | null,"name": string,"notes": string | null,"order_index": number,"rain_behavior": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approach_minutes"?: number | null,"aspect"?: string | null,"crag_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"order_index"?: number,"rain_behavior"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "approach_minutes"?: number | null,"approach_notes"?: string | null,"aspect"?: string | null,"crag_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"max_height_m"?: number | null,"name": string,"notes"?: string | null,"order_index"?: number,"rain_behavior"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "approach_minutes"?: number | null,"aspect"?: string | null,"crag_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"order_index"?: number,"rain_behavior"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "approach_minutes"?: number | null,"approach_notes"?: string | null,"aspect"?: string | null,"crag_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"max_height_m"?: number | null,"name"?: string,"notes"?: string | null,"order_index"?: number,"rain_behavior"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -242,14 +268,14 @@ isOneToOne: false
                   ]
                 },"crag_summary": {
                   Row: {
-                    "id": string,"last_verified_at": string,"name": string,"province": string,"region": string,"route_count": number | null,"sector_count": number | null,"slug": string,"status": Database["public"]['Enums']["crag_status"],"verified_by": string | null
+                    "grade_range": string | null,"id": string,"last_verified_at": string,"name": string,"province": string,"region": string,"route_count": number | null,"sector_count": number | null,"slug": string,"status": Database["public"]['Enums']["crag_status"],"verified_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                           "id"?: string | null,"last_verified_at"?: string | null,"name"?: string | null,"province"?: string | null,"region"?: string | null,"route_count"?: never,"sector_count"?: never,"slug"?: string | null,"status"?: Database["public"]['Enums']["crag_status"] | null,"verified_by"?: string | null
+                           "grade_range"?: string | null,"id"?: string | null,"last_verified_at"?: string | null,"name"?: string | null,"province"?: string | null,"region"?: string | null,"route_count"?: never,"sector_count"?: never,"slug"?: string | null,"status"?: Database["public"]['Enums']["crag_status"] | null,"verified_by"?: string | null
                          }
                         Update: {
-                           "id"?: string | null,"last_verified_at"?: string | null,"name"?: string | null,"province"?: string | null,"region"?: string | null,"route_count"?: never,"sector_count"?: never,"slug"?: string | null,"status"?: Database["public"]['Enums']["crag_status"] | null,"verified_by"?: string | null
+                           "grade_range"?: string | null,"id"?: string | null,"last_verified_at"?: string | null,"name"?: string | null,"province"?: string | null,"region"?: string | null,"route_count"?: never,"sector_count"?: never,"slug"?: string | null,"status"?: Database["public"]['Enums']["crag_status"] | null,"verified_by"?: string | null
                          }
                         Relationships: [
                     {
@@ -260,10 +286,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"route_ascent_counts": {
+                  Row: {
+                    "ascent_count": number | null,"route_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "ascents_route_id_fkey"
+      columns: ["route_id"]
+isOneToOne: false
+      referencedRelation: "routes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sector_ascents_monthly": {
+                  Row: {
+                    "ascent_count": number | null,"month": string | null,"sector_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "routes_sector_id_fkey"
+      columns: ["sector_id"]
+isOneToOne: false
+      referencedRelation: "sectors"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
-            "is_steward":
+            "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "resolve_report":
@@ -272,12 +326,15 @@ isOneToOne: false
 "set_role":
 { Args: { "p_role": Database["public"]['Enums']["user_role"],"p_user": string }; Returns: undefined
                            },
+"shared_profile":
+{ Args: { "p_username": string }; Returns: Json
+                           },
 "verify_crag":
 { Args: { "p_slug": string }; Returns: string
                            }
           }
           Enums: {
-            "crag_status": "open"|"guide_required"|"closed"|"wet","report_type": "bad_bolt"|"access_change"|"beta_fix","route_style": "sport"|"boulder"|"trad"|"dws"|"top_rope","user_role": "climber"|"steward"
+            "crag_status": "open"|"guide_required"|"closed"|"wet","report_type": "bad_bolt"|"access_change"|"beta_fix","route_style": "sport"|"boulder"|"trad"|"dws"|"top_rope","user_role": "climber"|"admin"|"steward","visibility": "public"|"private"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -393,7 +450,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "crag_status": ["open", "guide_required", "closed", "wet"],"report_type": ["bad_bolt", "access_change", "beta_fix"],"route_style": ["sport", "boulder", "trad", "dws", "top_rope"],"user_role": ["climber", "steward"]
+            "crag_status": ["open", "guide_required", "closed", "wet"],"report_type": ["bad_bolt", "access_change", "beta_fix"],"route_style": ["sport", "boulder", "trad", "dws", "top_rope"],"user_role": ["climber", "admin", "steward"]
           }
         }
 } as const

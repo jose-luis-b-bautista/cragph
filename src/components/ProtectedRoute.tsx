@@ -32,15 +32,15 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-export function RequireSteward() {
-  const { session, profile, loading } = useAuth()
+export function RequireAdmin() {
+  const { session, isAdmin, loading } = useAuth()
   const location = useLocation()
 
   if (loading) return <PageSkeleton />
   if (!session) {
     return <Navigate to={loginPath(`${location.pathname}${location.search}`)} replace />
   }
-  if (profile?.role !== 'steward') {
+  if (!isAdmin) {
     return <Navigate to="/" replace />
   }
   return <Outlet />

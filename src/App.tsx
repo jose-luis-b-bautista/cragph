@@ -1,13 +1,16 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
-import { RequireSteward } from './components/ProtectedRoute'
+import { RequireAdmin, RequireAuth } from './components/ProtectedRoute'
 import { Card } from './components/ui'
 import { isSupabaseConfigured } from './lib/supabase'
 import CragDetailPage from './pages/CragDetailPage'
 import CragListPage from './pages/CragListPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
-import StewardPage from './pages/StewardPage'
+import AdminPage from './pages/AdminPage'
+import ProfilePage from './pages/ProfilePage'
+import SectorPage from './pages/SectorPage'
+import SharedProfilePage from './pages/SharedProfilePage'
 
 function SetupScreen() {
   return (
@@ -43,10 +46,21 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<CragListPage />} />
         <Route path="crags/:slug" element={<CragDetailPage />} />
+        <Route
+          path="crags/:slug/sectors/:sectorId"
+          element={<SectorPage />}
+        />
         <Route path="login" element={<LoginPage />} />
-        <Route element={<RequireSteward />}>
-          <Route path="steward" element={<StewardPage />} />
+        {/* Public, shareable log. Unknown and private handles both 404 here. */}
+        <Route path="u/:username" element={<SharedProfilePage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="profile" element={<ProfilePage />} />
         </Route>
+        <Route element={<RequireAdmin />}>
+          <Route path="admin" element={<AdminPage />} />
+        </Route>
+        {/* Old bookmarks from the steward-named MVP. */}
+        <Route path="steward" element={<Navigate to="/admin" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

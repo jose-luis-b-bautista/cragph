@@ -8,6 +8,20 @@
       content="CragPH — up-to-date rock climbing crag, sector and route beta across the Philippines."
     />
     <meta name="theme-color" content="#09090b" />
+    <script>
+      // Paint the saved theme before the bundle loads (no light flash).
+      ;(function () {
+        try {
+          var stored = window.localStorage.getItem('cragph.theme')
+          var dark = stored
+            ? stored === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+          document.documentElement.classList.toggle('dark', dark)
+        } catch (error) {
+          // Storage can be blocked; the default light theme still renders.
+        }
+      })()
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="CragPH — Crags in the Philippines" />
     <meta

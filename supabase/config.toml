@@ -33,6 +33,8 @@ additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:5173"]
 jwt_expiry = 3600
 enable_signup = true
 
-# Google OAuth is configured on the hosted project (Supabase → Auth → Providers,
-# SPEC §8.2). Local email/password auth is enough for development and CI; the
-# app itself only calls signInWithOAuth({ provider: 'google' }).
+# Email/password is the ONLY auth provider. Keep Google and every other social
+# provider disabled in the hosted dashboard (Authentication → Providers).
+[auth.email]
+enable_signup = true
+enable_confirmations = false

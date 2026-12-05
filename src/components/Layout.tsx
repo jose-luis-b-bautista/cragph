@@ -1,6 +1,8 @@
-import { LogOut, Mountain, Shield } from 'lucide-react'
+import { LogOut, Moon, Mountain, Shield, Sun } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { MockAvatar } from './MockAvatar'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return [
@@ -12,7 +14,8 @@ function navClass({ isActive }: { isActive: boolean }): string {
 }
 
 export function Layout() {
-  const { session, profile, isSteward, signOut } = useAuth()
+  const { session, profile, isAdmin, signOut } = useAuth()
+  const { theme, toggleTheme } = useTheme()
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900">
@@ -30,19 +33,47 @@ export function Layout() {
             <NavLink to="/" end className={navClass}>
               Crags
             </NavLink>
-            {isSteward && (
-              <NavLink to="/steward" className={navClass}>
+            {session && (
+              <NavLink to="/profile" className={navClass}>
+                Profile
+              </NavLink>
+            )}
+            {isAdmin && (
+              <NavLink to="/admin" className={navClass}>
                 <Shield aria-hidden="true" className="mr-1 size-4" />
-                Steward
+                Admin
               </NavLink>
             )}
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-100"
+            >
+              {theme === 'dark' ? (
+                <Sun aria-hidden="true" className="size-4" />
+              ) : (
+                <Moon aria-hidden="true" className="size-4" />
+              )}
+              <span className="hidden sm:inline">
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </span>
+            </button>
             {session ? (
               <>
-                <span className="hidden text-sm text-zinc-600 sm:inline">
-                  {profile?.display_name ?? 'Climber'}
+                <span className="hidden items-center gap-2 sm:flex">
+                  <MockAvatar
+                    name={profile?.display_name ?? 'Climber'}
+                    className="size-8 shrink-0 rounded-full border border-zinc-200"
+                    decorative
+                  />
+                  <span className="text-sm text-zinc-600">
+                    {profile?.display_name ?? 'Climber'}
+                  </span>
                 </span>
                 <button
                   type="button"
