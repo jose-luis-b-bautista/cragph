@@ -61,9 +61,6 @@ export default function CragListPage() {
         <h1 className="text-3xl font-black tracking-tight">
           Crags in the Philippines
         </h1>
-        <p className="text-sm text-zinc-600">
-          Crags, sectors and routes — kept current by the people who climb them.
-        </p>
       </header>
 
       <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-100 p-3 sm:grid-cols-3">

@@ -169,3 +169,39 @@ export function ErrorNotice({ message }: { message: string }) {
     </p>
   )
 }
+
+export function SuccessNotice({ message }: { message: string }) {
+  return (
+    <p
+      role="status"
+      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"
+    >
+      {message}
+    </p>
+  )
+}
+
+export function Toast({
+  message,
+  onDismiss,
+}: {
+  message: string
+  onDismiss: () => void
+}) {
+  return (
+    <div
+      className="fixed top-4 right-4 z-50 min-w-[320px] rounded-lg border border-emerald-200 bg-emerald-50 p-3 shadow-xl flex items-start gap-2"
+      role="status"
+      aria-live="polite"
+    >
+      <p className="text-sm font-medium text-emerald-700 flex-1">{message}</p>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="text-emerald-500 hover:text-emerald-700"
+      >
+        ✕
+      </button>
+    </div>
+  )
+}

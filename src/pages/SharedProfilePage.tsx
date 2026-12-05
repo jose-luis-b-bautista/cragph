@@ -7,7 +7,10 @@ import {
   Skeleton,
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
+import { SortableHeader } from '../components/SortableHeader'
+import { useTableSort } from '../hooks/useTableSort'
 import { useSharedProfile } from '../hooks/useSharedProfile'
+import type { SharedProfileAscent } from '../hooks/useSharedProfile'
 import { formatDate } from '../lib/date'
 import { displayGrade } from '../lib/grades'
 
@@ -55,6 +58,31 @@ export default function SharedProfilePage() {
     Boolean(session) && profile?.username === payload.profile.username
   const ascents = payload.ascents
 
+  const getAscentValue = (
+    ascent: SharedProfileAscent,
+    key: string,
+  ) => {
+    switch (key) {
+      case 'date':
+        return ascent.climbed_on
+      case 'route':
+        return ascent.route_name
+      case 'grade':
+        return displayGrade(ascent, 'yds')
+      case 'where':
+        return `${ascent.sector_name} · ${ascent.crag_name}`
+    }
+    return undefined
+  }
+
+  const { sorted: sortedAscents, sortKey, direction, setSortKey } =
+    useTableSort({
+      data: ascents,
+      initialKey: 'date',
+      initialDirection: 'desc',
+      getValue: getAscentValue,
+    })
+
   return (
     <div className="space-y-4">
       <header className="flex items-start gap-3">
@@ -92,7 +120,7 @@ export default function SharedProfilePage() {
 
       <Card className="space-y-3">
         <h2 className="text-lg font-bold">Recent ascents</h2>
-        {ascents.length === 0 ? (
+        {sortedAscents.length === 0 ? (
           <p className="text-sm text-zinc-600">
             No ascents logged yet. The count above is live, so this page fills
             in as the climber ticks routes.
@@ -102,14 +130,14 @@ export default function SharedProfilePage() {
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-zinc-500">
                 <tr>
-                  <th scope="col" className="py-2 pr-3">Date</th>
-                  <th scope="col" className="py-2 pr-3">Route</th>
-                  <th scope="col" className="py-2 pr-3">Grade</th>
-                  <th scope="col" className="py-2">Where</th>
+                  <SortableHeader label="Date" key="date" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Route" key="route" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Grade" key="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Where" key="where" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
                 </tr>
               </thead>
               <tbody>
-                {ascents.map((ascent, index) => (
+                {sortedAscents.map((ascent, index) => (
                   <tr
                     key={`${ascent.crag_slug}-${ascent.route_name}-${ascent.climbed_on}-${index}`}
                     className="border-t border-zinc-200"

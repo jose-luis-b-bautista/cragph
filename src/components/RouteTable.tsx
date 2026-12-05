@@ -3,6 +3,8 @@ import { formatDate } from '../lib/date'
 import { displayGrade, type GradeSystem } from '../lib/grades'
 import type { Database } from '../types/database'
 import { RouteTopologyMock } from './RouteTopologyMock'
+import { SortableHeader } from './SortableHeader'
+import { useTableSort } from '../hooks/useTableSort'
 
 export type RouteTableRow = Database['public']['Tables']['routes']['Row']
 export type RouteStyle = Database['public']['Enums']['route_style']
@@ -41,6 +43,39 @@ export function RouteTable({
     (route) => route.style !== null && route.style !== 'sport',
   )
 
+  const getRouteValue = (route: RouteTableRow, key: string) => {
+    switch (key) {
+      case 'order_index':
+        return route.order_index
+      case 'name':
+        return route.name
+      case 'grade':
+        return displayGrade(route, gradeSystem)
+      case 'style':
+        return route.style ?? 'Sport'
+      case 'height':
+        return route.height_m
+      case 'draws':
+        return route.draws_count
+      case 'ascents':
+        return ascentCounts?.get(route.id) ?? 0
+      case 'anchor':
+        return (
+          [route.anchor_type, route.bolt_material]
+            .filter(Boolean)
+            .join(' · ') || '—'
+        )
+    }
+    return undefined
+  }
+
+  const { sorted: sortedRoutes, sortKey, direction, setSortKey } =
+    useTableSort({
+      data: routes,
+      initialKey: 'order_index',
+      getValue: getRouteValue,
+    })
+
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-100">
       <table
@@ -48,22 +83,22 @@ export function RouteTable({
       >
         <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
           <tr>
-            <th scope="col" className="px-3 py-2">#</th>
-            <th scope="col" className="px-3 py-2">Name</th>
+            <SortableHeader label="#" key="order_index" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Name" key="name" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             <th scope="col" className="px-3 py-2">Topology</th>
-            <th scope="col" className="px-3 py-2">Grade</th>
+            <SortableHeader label="Grade" key="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             {showStyle && (
-              <th scope="col" className="px-3 py-2">Style</th>
+              <SortableHeader label="Style" key="style" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             )}
-            <th scope="col" className="px-3 py-2">Height</th>
-            <th scope="col" className="px-3 py-2">Draws</th>
-            <th scope="col" className="px-3 py-2">Ascents</th>
-            <th scope="col" className="px-3 py-2">Anchor / Bolts</th>
+            <SortableHeader label="Height" key="height" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Draws" key="draws" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Ascents" key="ascents" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Anchor / Bolts" key="anchor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             <th scope="col" className="px-3 py-2">Beta / FA</th>
           </tr>
         </thead>
         <tbody>
-          {routes.map((route, index) => {
+          {sortedRoutes.map((route, index) => {
             const anchor =
               [route.anchor_type, route.bolt_material]
                 .filter(Boolean)

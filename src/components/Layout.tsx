@@ -98,8 +98,7 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-zinc-200 px-4 py-4 text-center text-xs text-zinc-500">
-        CragPH — community beta for Philippine climbing. Confirm what you know;
-        flag what changed.
+        CragPH — Touch some rocks
       </footer>
     </div>
   )

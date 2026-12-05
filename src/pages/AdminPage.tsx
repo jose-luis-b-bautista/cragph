@@ -11,6 +11,7 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { MockCragImage } from '../components/MockCragImage'
+import { SortableHeader } from '../components/SortableHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import {
@@ -23,8 +24,10 @@ import {
   Skeleton,
   TextArea,
   TextInput,
+  Toast,
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
+import { useTableSort } from '../hooks/useTableSort'
 import {
   useAdmin,
   type AuditRow,
@@ -111,6 +114,13 @@ export default function AdminPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [actionError, setActionError] = useState<string | null>(null)
+  const [toasts, setToasts] = useState<Array<{ id: number; message: string }>>([])
+
+  const pushToast = (message: string) => {
+    const id = Date.now()
+    setToasts((prev) => [...prev, { id, message }])
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3000)
+  }
 
   const params = new URLSearchParams(location.search)
   const tab = normalizeTab(params.get('tab'))
@@ -130,6 +140,7 @@ export default function AdminPage() {
     setActionError(null)
     const message = await action()
     if (message) setActionError(message)
+    else pushToast('Saved.')
   }
 
   const initialLoading =
@@ -139,10 +150,6 @@ export default function AdminPage() {
     <div className="space-y-4">
       <header>
         <h1 className="text-3xl font-black tracking-tight">Admin console</h1>
-        <p className="text-sm text-zinc-600">
-          Every content and role change in CragPH is a button on this page. No
-          SQL, no dashboard (SPEC §6.4).
-        </p>
       </header>
 
       <nav
@@ -172,6 +179,11 @@ export default function AdminPage() {
       </nav>
 
       {actionError && <ErrorNotice message={actionError} />}
+
+      {toasts.map((toast) => (
+        <Toast key={toast.id} message={toast.message} onDismiss={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))} />
+      ))}
+
       {data.error && <ErrorNotice message={data.error} />}
 
       {initialLoading ? (
@@ -200,6 +212,7 @@ export default function AdminPage() {
           onArchive={data.setCragArchived}
           onVerify={data.verifyCrag}
           onError={setActionError}
+          onSuccess={pushToast}
         />
       ) : tab === 'content' ? (
         <ContentTab
@@ -217,6 +230,7 @@ export default function AdminPage() {
           onDeleteRoute={data.deleteRoute}
           onMoveRoute={data.moveRoute}
           onError={setActionError}
+          onSuccess={pushToast}
         />
       ) : tab === 'people' ? (
         <PeopleTab
@@ -226,6 +240,7 @@ export default function AdminPage() {
             void run(() => data.setRole(userId, role))
           }
           onUpdatePerson={data.updatePerson}
+          onSuccess={pushToast}
         />
       ) : (
         <AuditTab
@@ -387,6 +402,7 @@ function CragsTab({
   onArchive,
   onVerify,
   onError,
+  onSuccess,
 }: {
   crags: CragRow[]
   sectors: SectorRow[]
@@ -396,14 +412,34 @@ function CragsTab({
   onArchive: (id: string, archived: boolean) => Promise<string | null>
   onVerify: (slug: string) => Promise<string | null>
   onError: (message: string | null) => void
+  onSuccess: (message: string) => void
 }) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const editing = crags.find((crag) => crag.id === editingId) ?? null
 
+  const getCragValue = (crag: CragRow, key: string) => {
+    switch (key) {
+      case 'crag':
+        return crag.name
+      case 'status':
+        return crag.status
+      case 'last_verified':
+        return crag.last_verified_at
+    }
+    return undefined
+  }
+
+  const { sorted: sortedCrags, sortKey, direction, setSortKey } =
+    useTableSort({
+      data: crags,
+      getValue: getCragValue,
+    })
+
   const archive = async (id: string, archived: boolean) => {
     const message = await onArchive(id, archived)
     if (message) onError(message)
+    else onSuccess('Saved.')
   }
 
   return (
@@ -429,7 +465,10 @@ function CragsTab({
           onCancel={() => setCreating(false)}
           onSubmit={async (input) => {
             const message = await onCreate(input)
-            if (!message) setCreating(false)
+            if (!message) {
+              setCreating(false)
+              onSuccess('Saved.')
+            }
             return message
           }}
         />
@@ -443,10 +482,17 @@ function CragsTab({
           onCancel={() => setEditingId(null)}
           onSubmit={async (input) => {
             const message = await onUpdate(editing.id, input)
-            if (!message) setEditingId(null)
+            if (!message) {
+              setEditingId(null)
+              onSuccess('Saved.')
+            }
             return message
           }}
-          onVerify={() => onVerify(editing.slug)}
+          onVerify={async () => {
+            const message = await onVerify(editing.slug)
+            if (!message) onSuccess('Saved.')
+            return message
+          }}
         />
       )}
 
@@ -459,15 +505,15 @@ function CragsTab({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <th scope="col" className="px-3 py-2">Crag</th>
-                <th scope="col" className="px-3 py-2">Status</th>
-                <th scope="col" className="px-3 py-2">Last verified</th>
+                <SortableHeader label="Crag" key="crag" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+                <SortableHeader label="Status" key="status" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+                <SortableHeader label="Last verified" key="last_verified" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Content</th>
                 <th scope="col" className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {crags.map((crag) => {
+              {sortedCrags.map((crag) => {
                 const sectorCount = sectors.filter(
                   (sector) => sector.crag_id === crag.id,
                 ).length
@@ -790,6 +836,7 @@ function ContentTab({
   onDeleteRoute,
   onMoveRoute,
   onError,
+  onSuccess,
 }: {
   crags: CragRow[]
   sectors: SectorRow[]
@@ -813,6 +860,7 @@ function ContentTab({
     direction: MoveDirection,
   ) => Promise<string | null>
   onError: (message: string | null) => void
+  onSuccess: (message: string) => void
 }) {
   const activeCrag = crags.find((crag) => crag.slug === cragSlug) ?? crags[0]
   const [selectedSectorId, setSelectedSectorId] = useState('')
@@ -841,6 +889,7 @@ function ContentTab({
   const act = async (action: () => Promise<string | null>) => {
     const message = await action()
     if (message) onError(message)
+    else onSuccess('Saved.')
     return message
   }
 
@@ -1467,11 +1516,13 @@ function PeopleTab({
   currentUserId,
   onSetRole,
   onUpdatePerson,
+  onSuccess,
 }: {
   people: ProfileRow[]
   currentUserId: string
   onSetRole: (userId: string, role: UserRole) => void
   onUpdatePerson: (userId: string, input: PersonInput) => Promise<string | null>
+  onSuccess: (message: string) => void
 }) {
   const [search, setSearch] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -1483,6 +1534,28 @@ function PeopleTab({
       person.display_name.toLowerCase().includes(needle) ||
       (person.username ?? '').includes(needle),
   )
+
+  const getPersonValue = (person: ProfileRow, key: string) => {
+    switch (key) {
+      case 'climber':
+        return person.display_name
+      case 'role':
+        return person.is_admin ? 'Admin' : 'Climber'
+      case 'joined':
+        return person.created_at
+    }
+    return undefined
+  }
+
+  const {
+    sorted: sortedPeople,
+    sortKey: peopleSortKey,
+    direction: peopleDirection,
+    setSortKey: setPeopleSortKey,
+  } = useTableSort({
+    data: visible,
+    getValue: getPersonValue,
+  })
 
   return (
     <div className="space-y-3">
@@ -1509,7 +1582,10 @@ function PeopleTab({
           person={editing}
           onSubmit={async (input) => {
             const message = await onUpdatePerson(editing.id, input)
-            if (!message) setEditingId(null)
+            if (!message) {
+              setEditingId(null)
+              onSuccess('Saved.')
+            }
             return message
           }}
           onCancel={() => setEditingId(null)}
@@ -1523,15 +1599,15 @@ function PeopleTab({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <th scope="col" className="px-3 py-2">Climber</th>
+                <SortableHeader label="Climber" key="climber" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Public page</th>
-                <th scope="col" className="px-3 py-2">Role</th>
-                <th scope="col" className="px-3 py-2">Joined</th>
+                <SortableHeader label="Role" key="role" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
+                <SortableHeader label="Joined" key="joined" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {visible.map((person) => {
+              {sortedPeople.map((person) => {
                 const isSelf = person.id === currentUserId
                 const isAdmin = person.is_admin
                 return (
@@ -1768,6 +1844,26 @@ function AuditTab({
     return null
   }
 
+  const getAuditValue = (row: AuditRow, key: string) => {
+    switch (key) {
+      case 'when':
+        return row.at
+      case 'actor':
+        return row.actor_name ?? ''
+      case 'action':
+        return row.action
+      case 'target':
+        return row.target_table
+    }
+    return undefined
+  }
+
+  const { sorted: sortedAudit, sortKey, direction, setSortKey } =
+    useTableSort({
+      data: audit,
+      getValue: getAuditValue,
+    })
+
   if (audit.length === 0) {
     return <EmptyState title="No audit entries yet" />
   }
@@ -1782,15 +1878,15 @@ function AuditTab({
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
             <tr>
-              <th scope="col" className="px-3 py-2">When</th>
-              <th scope="col" className="px-3 py-2">Actor</th>
-              <th scope="col" className="px-3 py-2">Action</th>
-              <th scope="col" className="px-3 py-2">Target</th>
+              <SortableHeader label="When" key="when" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Actor" key="actor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Action" key="action" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Target" key="target" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
               <th scope="col" className="px-3 py-2">Row</th>
             </tr>
           </thead>
           <tbody>
-            {audit.map((row) => {
+            {sortedAudit.map((row) => {
               const href = linkFor(row)
               return (
                 <tr key={row.id} className="border-t border-zinc-200">
