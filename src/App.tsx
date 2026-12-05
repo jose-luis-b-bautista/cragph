@@ -19,7 +19,7 @@ function SetupScreen() {
       <p className="mt-2 text-sm text-zinc-600">
         The app is not configured yet. Add these two variables to{' '}
         <code className="rounded bg-zinc-100 px-1">.env.local</code> (or the
-        Cloudflare Pages environment) and restart the dev server:
+        Cloudflare Workers environment) and restart the dev server:
       </p>
       <Card className="mt-4 space-y-2 text-sm">
         <p>

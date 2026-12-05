@@ -209,9 +209,13 @@ needs `^20.19 || >=22.12`.
 ### 2.5 Deploy & configuration
 
 **R22 — Deploy config cannot regress silently.** A bad `vercel.json` route source
-once failed an entire deployment; the equivalent here is `public/_redirects`
-(`/* /index.html 200`). It is not covered by a test any more, so review it in the
-deploy diff (§7.2).
+once failed an entire deployment; the equivalent here is `wrangler.jsonc`
+(`assets.not_found_handling = "single-page-application"`). Do **not** add a
+`/* /index.html 200` rule to `_redirects`: under Workers static assets
+`index.html` is normalized to `/`, so the rule re-triggers itself and the deploy
+is rejected (`Invalid _redirects configuration … Infinite loop detected`, code
+`100324`). It is not covered by a test any more, so review it in the deploy diff
+(§7.2).
 
 **R23 — Env vars for Production *and* Preview**, and auth URLs set in three
 places (Supabase Site URL, Supabase redirect allow-list, Google OAuth callback).
@@ -225,7 +229,7 @@ Missing any one of them fails only after deploy (§8.3).
 | --- | --- |
 | Frontend | React 19 + Vite + TypeScript (`strict`) + Tailwind CSS 4 + React Router 7 |
 | Backend | Supabase — PostgreSQL + Auth (Google OAuth) + RLS. **No custom server** |
-| Hosting | Cloudflare Pages (static SPA, `public/_redirects`) |
+| Hosting | Cloudflare Workers static assets (SPA fallback via `wrangler.jsonc`) |
 | Types | Generated from the database (`supabase gen types`) |
 | Tests | None — removed 2026-12-05 (SQL/RLS assertions live in `supabase/tests/run.sh`) |
 | Lint | oxlint |
@@ -268,8 +272,8 @@ Missing any one of them fails only after deploy (§8.3).
 
 ```text
 cragph/
-├── public/
-│   └── _redirects                  # /* /index.html 200
+├── wrangler.jsonc                  # assets.not_found_handling = single-page-application
+├── public/                         # static files copied verbatim into dist/ (currently empty)
 ├── supabase/
 │   ├── config.toml
 │   ├── migrations/
@@ -1315,7 +1319,7 @@ and the React Testing Library page tests with a mocked Supabase client) were
 deleted on 2026-12-05 to keep the repo lean. `src/test/`, `vitest.config.ts` and
 the `test` script are gone, and `npm run check` is now `oxlint` + `tsc -b` +
 `vite build`. Anything a removed test used to guard (relative-time formatting,
-grade mapping, maps URLs, slug shape, badge thresholds, `public/_redirects`,
+grade mapping, maps URLs, slug shape, badge thresholds, `wrangler.jsonc`,
 the 16px touch rule, the viewport meta and the AA contrast tokens) is now
 reviewed by hand in the diff.
 
@@ -1360,7 +1364,7 @@ cluster with a stubbed `auth` schema (`auth.users`, `auth.uid()` reading
 
 ## 8. Deploy & Auth Configuration
 
-### 8.1 Cloudflare Pages
+### 8.1 Cloudflare Workers (static assets)
 
 | Setting | Value |
 | --- | --- |
@@ -1369,15 +1373,27 @@ cluster with a stubbed `auth` schema (`auth.users`, `auth.uid()` reading
 | Node version | 24 (env `NODE_VERSION=24`) |
 | Env vars | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — for **Production *and* Preview** |
 
-`public/_redirects` contains exactly one line:
+SPA routing is configured in `wrangler.jsonc`:
 
-```text
-/*    /index.html   200
+```jsonc
+{
+  "name": "cragph",
+  "compatibility_date": "2026-12-05",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
 ```
 
-Without it, refreshing `/crags/wawa-dam` returns Cloudflare's 404. There is no
-test guarding the file any more (§7.2), so this class of breakage only appears
-after deploy.
+`not_found_handling` serves `index.html` for any navigation request that does not
+match a real asset, so refreshing `/crags/wawa-dam` returns the SPA instead of a
+404. Do **not** add a `/* /index.html 200` rule to `_redirects`: Workers static
+assets normalize `index.html` to `/` (`html_handling: auto-trailing-slash`), so
+the rule re-triggers itself and Cloudflare rejects the deploy with
+`Invalid _redirects configuration … Infinite loop detected` (code `100324`).
+There is no test guarding this config any more (§7.2), so this class of breakage
+only appears after deploy.
 
 ### 8.2 Supabase project
 
@@ -1432,7 +1448,7 @@ as the generic site card. v1 accepts that: the copy carries the value ("Wawa Dam
 beta — access, fees, 10 routes"), not the image.
 
 If per-crag previews become necessary, the options — in order of cost — are a
-Cloudflare Pages Function that injects `og:` tags per slug, a build-time
+Cloudflare Worker that injects `og:` tags per slug, a build-time
 prerender of `/crags/*`, or a small edge worker. **Do not** "fix" it by moving to
 SSR: that would replace the whole stack for one meta tag.
 
@@ -1447,7 +1463,7 @@ SSR: that would replace the whole stack for one meta tag.
 3. `npm i -D oxlint typescript`
 4. `vite.config.ts`: `plugins: [react(), tailwindcss()]`.
 5. `tsconfig.app.json`: `"strict": true`, `"noUncheckedIndexedAccess": true`.
-6. `public/_redirects`, `.env.example`, `.github/workflows/ci.yml`.
+6. `wrangler.jsonc`, `.env.example`, `.github/workflows/ci.yml`.
 
 **Step 2 — Database**
 
@@ -1508,7 +1524,7 @@ Then run the SQL tests of §7.4 and the smoke test of §8.3.
       message or the reporter.
 - [ ] `crags.slug` cannot be changed (the trigger raises), and an archived crag
       still resolves at its URL.
-- [ ] Deep links survive a hard refresh on Cloudflare Pages.
+- [ ] Deep links survive a hard refresh on Cloudflare Workers.
 - [ ] No `tsc --noEmit` anywhere; `strict` is on; types are generated and CI
       fails on drift.
 - [ ] iOS: focusing the search field does not zoom the page; pinch-zoom works.

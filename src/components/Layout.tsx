@@ -59,9 +59,6 @@ export function Layout() {
               ) : (
                 <Moon aria-hidden="true" className="size-4" />
               )}
-              <span className="hidden sm:inline">
-                {theme === 'dark' ? 'Light' : 'Dark'}
-              </span>
             </button>
             {session ? (
               <>

@@ -122,17 +122,26 @@ CRAGPH_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
   bash supabase/tests/run.sh
 ```
 
-## Deploy (Cloudflare Pages + Supabase)
+## Deploy (Cloudflare Workers + Supabase)
+
+The SPA ships as a Worker with static assets (Cloudflare's current replacement for
+a static Pages project). `wrangler.jsonc` is the source of truth.
 
 | Setting | Value |
 | --- | --- |
 | Build command | `npm run build` |
-| Output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
+| Assets directory | `dist` (`assets.directory`) |
+| SPA fallback | `assets.not_found_handling = "single-page-application"` |
 | Node | 24 (`NODE_VERSION=24`) |
 | Env vars | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` for Production **and** Preview |
 
-`public/_redirects` (`/* /index.html 200`) must stay in place; without it a hard
-refresh on `/crags/atimonan` 404s.
+`not_found_handling` serves `index.html` for any navigation request that does not
+match a real asset, so a hard refresh on `/crags/atimonan` returns the SPA. Do
+**not** add a `/* /index.html 200` rule to `_redirects`: under Workers static
+assets `index.html` is normalized to `/` (`html_handling: auto-trailing-slash`),
+so the rule re-triggers itself and the deploy fails with
+`Invalid _redirects configuration … Infinite loop detected` (code `100324`).
 
 Supabase Auth: **Email/password is the only provider.** In Authentication →
 Providers, keep Email enabled and disable Google and every other social

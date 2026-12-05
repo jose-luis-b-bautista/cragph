@@ -1,0 +1,14 @@
+{
+  // Cloudflare Workers configuration for the CragPH SPA (React + Vite).
+  // Static assets are uploaded from the Vite build output.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cragph",
+  "compatibility_date": "2026-12-05",
+  "assets": {
+    "directory": "./dist",
+    // Serve index.html for navigation requests that do not match a real asset.
+    // This replaces the old `/* /index.html 200` _redirects rule, which loops
+    // under Workers static assets (index.html is normalized to "/").
+    "not_found_handling": "single-page-application"
+  }
+}
