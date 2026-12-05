@@ -83,17 +83,17 @@ export function RouteTable({
       >
         <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
           <tr>
-            <SortableHeader label="#" key="order_index" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Name" key="name" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="#" column="order_index" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Name" column="name" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             <th scope="col" className="px-3 py-2">Topology</th>
-            <SortableHeader label="Grade" key="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Grade" column="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             {showStyle && (
-              <SortableHeader label="Style" key="style" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Style" column="style" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             )}
-            <SortableHeader label="Height" key="height" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Draws" key="draws" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Ascents" key="ascents" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Anchor / Bolts" key="anchor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Height" column="height" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Draws" column="draws" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Ascents" column="ascents" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Anchor / Bolts" column="anchor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
             <th scope="col" className="px-3 py-2">Beta / FA</th>
           </tr>
         </thead>

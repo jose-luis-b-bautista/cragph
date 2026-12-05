@@ -130,10 +130,10 @@ export default function SharedProfilePage() {
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-zinc-500">
                 <tr>
-                  <SortableHeader label="Date" key="date" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
-                  <SortableHeader label="Route" key="route" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
-                  <SortableHeader label="Grade" key="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
-                  <SortableHeader label="Where" key="where" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Date" column="date" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Route" column="route" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Grade" column="grade" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
+                  <SortableHeader label="Where" column="where" sortKey={sortKey} direction={direction} onSort={setSortKey} className="py-2 pr-3" />
                 </tr>
               </thead>
               <tbody>

@@ -505,9 +505,9 @@ function CragsTab({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <SortableHeader label="Crag" key="crag" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-                <SortableHeader label="Status" key="status" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-                <SortableHeader label="Last verified" key="last_verified" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+                <SortableHeader label="Crag" column="crag" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+                <SortableHeader label="Status" column="status" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+                <SortableHeader label="Last verified" column="last_verified" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Content</th>
                 <th scope="col" className="px-3 py-2">Actions</th>
               </tr>
@@ -1599,10 +1599,10 @@ function PeopleTab({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <SortableHeader label="Climber" key="climber" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
+                <SortableHeader label="Climber" column="climber" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Public page</th>
-                <SortableHeader label="Role" key="role" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
-                <SortableHeader label="Joined" key="joined" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
+                <SortableHeader label="Role" column="role" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
+                <SortableHeader label="Joined" column="joined" sortKey={peopleSortKey} direction={peopleDirection} onSort={setPeopleSortKey} className="px-3 py-2" />
                 <th scope="col" className="px-3 py-2">Actions</th>
               </tr>
             </thead>
@@ -1878,10 +1878,10 @@ function AuditTab({
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
             <tr>
-              <SortableHeader label="When" key="when" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-              <SortableHeader label="Actor" key="actor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-              <SortableHeader label="Action" key="action" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-              <SortableHeader label="Target" key="target" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="When" column="when" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Actor" column="actor" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Action" column="action" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+              <SortableHeader label="Target" column="target" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
               <th scope="col" className="px-3 py-2">Row</th>
             </tr>
           </thead>

@@ -53,13 +53,13 @@ export function SectorTable({
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-500">
           <tr>
-            <SortableHeader label="#" key="order_index" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Sector" key="name" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Routes" key="routes" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Height" key="height" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Approach" key="approach" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Aspect" key="aspect" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
-            <SortableHeader label="Rain" key="rain" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="#" column="order_index" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Sector" column="name" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Routes" column="routes" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Height" column="height" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Approach" column="approach" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Aspect" column="aspect" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
+            <SortableHeader label="Rain" column="rain" sortKey={sortKey} direction={direction} onSort={setSortKey} className="px-3 py-2" />
           </tr>
         </thead>
         <tbody>
